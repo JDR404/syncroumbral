@@ -723,6 +723,18 @@ async fn silencing_a_call_stops_the_pc_ring_without_ending_it() {
     assert!(h.core.is_ringing(), "la llamada siguiente vuelve a sonar");
 }
 
+/// El PC cambia el código de modelo por el nombre que el móvil envía con su estado.
+#[tokio::test]
+async fn the_phone_name_sent_with_the_status_replaces_the_model_code() {
+    let h = harness(Duration::from_secs(10)).await;
+    let (mut ws, _k) = connected(&h).await;
+    say(&mut ws, json!({"t": "status", "battery": 90, "charging": false, "name": "  Redmi Note 13 Pro+ 5G\u{0007} "})).await;
+    settle().await;
+    let s = h.core.snapshot();
+    assert_eq!(s.device.as_deref(), Some("Redmi Note 13 Pro+ 5G"));
+    assert_eq!(s.devices[0].name, "Redmi Note 13 Pro+ 5G");
+}
+
 /// Caso real: el móvil parpadea (se corta y se reconecta) mientras una llamada sigue sonando. Al cortarse se cierran la ventana
 /// y el timbre; al reconectar, la lista inicial trae la llamada todavía sonando y tiene que volver a mostrarse y sonar.
 #[tokio::test]

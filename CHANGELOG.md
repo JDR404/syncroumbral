@@ -2,6 +2,17 @@
 
 ## Sin publicar
 
+## 0.7.9 — 2026-11-27
+
+### Qué ha cambiado
+- **El modo completo se configura desde el propio programa**: nueva tarjeta en Móviles y ajustes con los pasos para cable y sin cable, los botones para instalar adb y scrcpy, y los campos para emparejar la depuración inalámbrica con el código (antes no había dónde escribirlo).
+- **En el móvil, pestaña Info**: qué es lo mínimo para el modo básico, qué es opcional y qué exige el modo avanzado, con un botón para abrir las Opciones de desarrollador.
+- La guía de instalación explica ambos modos paso a paso, con las particularidades de Xiaomi.
+- El lector de notificaciones del móvil se vigila e intenta reactivar también cuando no hay conexión con el PC.
+- **Actualizaciones con el instalador**: el PC ahora descarga el instalador, verifica su firma y su huella y lo ejecuta, en vez de reemplazar su propio archivo (algo que el antivirus puede tomar por malicioso).
+- Una **copia suelta** ejecutada desde Descargas ya no se activa sola con Windows; Ajustes te pide instalarla con el `setup.exe`.
+- El PC muestra el **nombre del teléfono** («Redmi Note 13 Pro+ 5G») en lugar del código de modelo («23090RA98G»). Los móviles ya vinculados se corrigen solos al conectar con la app nueva.
+
 ## 0.7.8 — 2026-11-27
 
 ### Qué ha cambiado

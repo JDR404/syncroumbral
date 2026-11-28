@@ -93,7 +93,13 @@ Section "SyncroUmbral" SecMain
   SetOutPath "$INSTDIR"
   SetOverwrite on
   File "/oname=syncroumbral.exe" "${EXE}"
-  Delete "$INSTDIR\syncroumbral.old"        ; resto de una actualización anterior
+  ; En una actualización (/ACTUALIZACION) la copia .old se conserva para poder volver atrás; la app la borra al arrancar bien.
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/ACTUALIZACION" $R1
+  ${If} ${Errors}
+    Delete "$INSTDIR\syncroumbral.old"
+  ${EndIf}
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   ; Menú Inicio (el mismo nombre que usaba instalar.ps1: se reemplaza, no se duplica).

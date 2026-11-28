@@ -107,7 +107,7 @@ class LinkClient(private val ctx: Context) {
                         JSONObject()
                             .put("t", "pair").put("tok", tok)
                             .put("pub", Base64.encodeToString(KeyManager.publicKeyDer(), Base64.NO_WRAP))
-                            .put("name", android.os.Build.MODEL)
+                            .put("name", Link.deviceName(ctx))
                             .toString()
                     )
                 } else {

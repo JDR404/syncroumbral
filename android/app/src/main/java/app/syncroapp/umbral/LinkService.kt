@@ -31,11 +31,22 @@ class LinkService : Service() {
         Status.onChange = { nm.notify(NOTIF_ID, buildNotification()) }
         KeyManager.ensureKey()
         client = LinkClient(applicationContext).also { it.start() }
+        watchdog.postDelayed(checkListener, 5000)
+    }
+
+    /** El lector de notificaciones se vigila aunque no haya conexión con el PC: así ya está listo cuando vuelve. */
+    private val watchdog = android.os.Handler(android.os.Looper.getMainLooper())
+    private val checkListener = object : Runnable {
+        override fun run() {
+            runCatching { NotifService.ensureBound(applicationContext) }
+            watchdog.postDelayed(this, 20_000)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        watchdog.removeCallbacks(checkListener)
         client?.stop()
         Status.onChange = null
         super.onDestroy()

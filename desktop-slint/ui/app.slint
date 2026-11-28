@@ -17,6 +17,8 @@ component Card inherits Rectangle {
     VerticalLayout {
         padding: 22px;
         spacing: 10px;
+        // En dos columnas la tarjeta se estira hasta la altura de su vecina: el contenido queda arriba, sin huecos.
+        alignment: start;
         if root.title != "": Text { text: root.title; font-size: 16px; font-weight: 600; color: Theme.text; }
         if root.subtitle != "": Text { text: root.subtitle; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
         @children
@@ -170,6 +172,11 @@ export component AppWindow inherits Window {
     in property <bool> old-data-exists;
     in-out property <bool> old-data-confirm: false;
     callback delete-old-data();
+    in-out property <string> adb-addr;
+    in property <string> adb-message;
+    callback adb-detect();
+    callback adb-pair(string, string);
+    callback adb-check();
     in property <bool> autostart-problem;
     callback open-startup-settings();
     in-out property <bool> mute-on-call: true;
@@ -965,15 +972,33 @@ export component AppWindow inherits Window {
                         }
                         Card {
                             row: root.wide ? 2 : 5; col: root.wide ? 1 : 0;
-                            title: "Herramientas";
-                            subtitle: "adb y scrcpy los usa el modo completo. SyncroUmbral los descarga con su huella verificada.";
-                            Text { text: root.tools-text; color: Theme.text; wrap: word-wrap; }
+                            title: "Modo completo: qué necesita";
+                            subtitle: "El modo básico no necesita nada de esto: basta con la app en el móvil y la misma red WiFi.";
+                            Text { text: "Paso 1. Instala en este PC las dos herramientas (un clic cada una, sin administrador)."; color: Theme.text; wrap: word-wrap; }
+                            Text { text: root.tools-text; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
                             HorizontalLayout {
                                 spacing: 10px;
                                 alignment: start;
-                                Pill { label: "Instalar adb"; kind: 1; clicked => { root.install-tool("adb"); } }
-                                Pill { label: "Instalar scrcpy"; kind: 1; clicked => { root.install-tool("scrcpy"); } }
+                                Pill { icon-d: Icons.download; label: "Instalar adb"; kind: 1; clicked => { root.install-tool("adb"); } }
+                                Pill { icon-d: Icons.download; label: "Instalar scrcpy"; kind: 1; clicked => { root.install-tool("scrcpy"); } }
                             }
+                            Text { text: "Paso 2. En el móvil, activa las Opciones de desarrollador: Ajustes, Acerca del teléfono, toca 7 veces «Número de compilación» (en Xiaomi, «Versión de HyperOS» o «Versión de MIUI»)."; color: Theme.text; wrap: word-wrap; }
+                            Text { text: "Paso 3, con cable: activa «Depuración USB» (en Xiaomi también «Instalar vía USB»), conecta el cable y acepta el aviso en el móvil. Luego pulsa «Comprobar conexión»."; color: Theme.text; wrap: word-wrap; }
+                            Text { text: "Paso 3, sin cable: activa «Depuración inalámbrica», entra en ella y toca «Vincular dispositivo con código». Deja esa pantalla abierta, pulsa «Buscar el móvil», escribe el código de 6 dígitos y pulsa «Emparejar». Solo la primera vez."; color: Theme.text; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                adb-address := LineEdit { text <=> root.adb-addr; placeholder-text: "Dirección: 192.168.1.20:37000"; }
+                                adb-code := LineEdit { placeholder-text: "Código de 6 dígitos"; }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Pill { label: "Buscar el móvil"; kind: 1; clicked => { root.adb-detect(); } }
+                                Pill { label: "Emparejar"; clicked => { root.adb-pair(root.adb-addr, adb-code.text); } }
+                                Pill { icon-d: Icons.refresh; label: "Comprobar conexión"; kind: 1; clicked => { root.adb-check(); } }
+                            }
+                            if root.adb-message != "": Text { text: root.adb-message; color: Theme.primary; wrap: word-wrap; }
+                            Text { text: "La depuración da a este PC control total del móvil y algunas apps de bancos no abren con ella: apágala cuando no la uses. Android la apaga al reiniciar o cambiar de red."; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
                         }
                         Card {
                             row: root.wide ? 3 : 7; col: root.wide ? 1 : 0;
@@ -1102,9 +1127,9 @@ export component AppWindow inherits Window {
                                 Text { text: "Suéltalos desde el Explorador en cualquier parte de la ventana."; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
                                 Rectangle { height: 1px; background: Theme.border; }
                                 Text { text: "Dónde quedan"; color: Theme.muted; font-size: 11px; font-weight: 600; }
-                                Text { text: "Al móvil: " + (root.phone-path == "" ? "Almacenamiento interno" : root.phone-path) + ". Es la carpeta del móvil que tengas abierta en Archivos."; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                                Text { text: "Al móvil: " + (root.phone-path == "" || root.phone-path == "Almacenamiento interno" ? "Descargas, carpeta SyncroUmbral" : root.phone-path + " (la carpeta abierta en Archivos)") + "."; color: Theme.text; font-size: 12px; wrap: word-wrap; }
                                 Text { text: "Del móvil al PC: Descargas\\SyncroUmbral, lo que compartes o copias desde el móvil."; color: Theme.text; font-size: 12px; wrap: word-wrap; }
-                                Text { text: "Con «Traer al PC»: " + (root.pc-path == "" ? "la carpeta abierta de Este PC" : root.pc-path) + "."; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                                Text { text: "Con «Traer al PC»: Descargas\\SyncroUmbral, o la carpeta que abras en Este PC."; color: Theme.text; font-size: 12px; wrap: word-wrap; }
                             }
                         }
                     }

@@ -79,6 +79,7 @@ class MainActivity : Activity() {
     private lateinit var wizardButton: Button
     private lateinit var notifAlert: LinearLayout
     private var listenerDownSince = 0L
+    private var lastRebind = 0L
     private val rows = ArrayList<PermRow>()
     private val wizard = ArrayDeque<PermRow>()
     private var wizardTotal = 0
@@ -501,6 +502,14 @@ class MainActivity : Activity() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
     }
 
+    private fun openDeveloperOptions() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        } catch (_: Exception) {
+            toast("Actívelas primero: Ajustes, Acerca del teléfono, 7 toques en «Número de compilación».")
+        }
+    }
+
     private fun openPrivacy() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Disclosures.PRIVACY_URL)))
@@ -631,18 +640,35 @@ class MainActivity : Activity() {
         })
         c.addView(download)
 
-        val modes = card()
-        modes.addView(text("Modo básico y avanzado", 17f, TEXT, true))
-        modes.addView(text(
-            "Básico: bloqueo por presencia, archivos, notificaciones, llamadas, compartir, portapapeles, mensajería web y lista de apps. " +
-                "No hace falta activar nada especial.\n\n" +
-                "Avanzado: además abre las apps del móvil en ventanas del PC y permite detenerlas, borrar sus datos, desinstalarlas y " +
-                "extraer su APK. Necesita la Depuración inalámbrica de Android, que da al PC emparejado control total del móvil " +
-                "(y algunas apps de bancos no se abren con ella activa): actívala solo cuando la necesites.\n\n" +
-                "El modo se cambia aquí o en el PC y los dos quedan iguales.",
+        val basic = card()
+        basic.addView(text("Modo básico: lo mínimo", 17f, TEXT, true))
+        basic.addView(text(
+            "1. Esta app en el móvil (Android 8 o superior) y SyncroUmbral en el PC (Windows 10 u 11).\n" +
+                "2. Los dos en la misma red WiFi (las redes de invitados suelen impedirlo).\n" +
+                "3. Vincular con el código QR del PC.\n\n" +
+                "No hace falta activar la depuración ni instalar nada más.\n\n" +
+                "Adicional, según lo que quiera usar (pestaña Permisos, «Configurar paso a paso»): archivos, notificaciones, llamadas, " +
+                "contactos, SMS, mostrar sobre otras apps, uso en segundo plano y, en Xiaomi, «Inicio automático».",
             13f, MUTED
         ).apply { setPadding(0, dp(4), 0, 0) })
-        c.addView(modes)
+        c.addView(basic)
+
+        val full = card()
+        full.addView(text("Modo avanzado: además", 17f, TEXT, true))
+        full.addView(text(
+            "Sirve para abrir las apps del móvil en ventanas del PC y detenerlas, borrar sus datos, desinstalarlas o extraer su APK.\n\n" +
+                "En el PC: en «Móviles y ajustes», tarjeta «Modo completo», pulse «Instalar adb» e «Instalar scrcpy».\n\n" +
+                "En el móvil: active las Opciones de desarrollador (Ajustes, Acerca del teléfono, toque 7 veces «Número de compilación»; " +
+                "en Xiaomi, «Versión de HyperOS»).\n\n" +
+                "Con cable: active «Depuración USB» (en Xiaomi también «Instalar vía USB»), conecte el cable y acepte el aviso.\n\n" +
+                "Sin cable: active «Depuración inalámbrica», toque «Vincular dispositivo con código», deje esa pantalla abierta y en el PC " +
+                "pulse «Buscar el móvil», escriba el código y pulse «Emparejar».\n\n" +
+                "Ojo: la depuración da al PC emparejado control total del móvil y algunas apps de bancos no abren con ella. " +
+                "Actívela solo cuando la necesite.",
+            13f, MUTED
+        ).apply { setPadding(0, dp(4), 0, dp(10)) })
+        full.addView(pill("Abrir Opciones de desarrollador", filled = false) { openDeveloperOptions() })
+        c.addView(full)
 
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
         c.addView(text("SyncroUmbral $version · SyncroApp", 12f, MUTED).apply { setPadding(dp(6), dp(4), 0, 0) })
@@ -794,9 +820,14 @@ class MainActivity : Activity() {
         // Se avisa solo si lleva unos segundos caído (al abrir la app tarda un instante en conectarse).
         val down = NotifService.instance == null && NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
         if (!down) listenerDownSince = 0L
-        else if (listenerDownSince == 0L) {
-            listenerDownSince = System.currentTimeMillis()
-            NotifService.ensureBound(this)
+        else {
+            val now = System.currentTimeMillis()
+            if (listenerDownSince == 0L) listenerDownSince = now
+            // Mientras siga caído se insiste cada 5 s (con o sin PC): a la tercera se fuerza el reenlace del componente.
+            if (now - lastRebind > 5000) {
+                lastRebind = now
+                NotifService.ensureBound(this)
+            }
         }
         notifAlert.visibility = if (down && System.currentTimeMillis() - listenerDownSince > 4000) View.VISIBLE else View.GONE
 

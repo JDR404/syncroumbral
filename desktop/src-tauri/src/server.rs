@@ -165,6 +165,7 @@ async fn session<H: Ui>(
     drop(permit); // ya autenticado: la plaza de handshake se libera
 
     let sid = core.begin_session(h, device.name.clone());
+    core.set_session_device(&device.id);
     let (tx, mut rx) = mpsc::channel(32);
     core.attach_phone(sid, tx, peer_ip);
     if core.sync_notifs {
