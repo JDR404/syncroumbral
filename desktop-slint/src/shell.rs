@@ -197,7 +197,8 @@ pub fn run() {
     }
     if boot::data_dir_arg().is_none() {
         let marker = dir.join("autostart-default");
-        if !marker.exists() {
+        // Una copia suelta no se activa sola (la entrada la pone el instalador, o el usuario desde Ajustes).
+        if !marker.exists() && !crate::autostart::running_loose_copy() {
             let _ = crate::autostart::set_autostart(true);
             let _ = std::fs::write(&marker, "1");
         }

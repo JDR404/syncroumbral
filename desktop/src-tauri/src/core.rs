@@ -45,6 +45,8 @@ struct Inner {
     active_session: Option<u64>,
     next_session: u64,
     device_name: Option<String>,
+    /// Identificador del móvil de la sesión actual (para actualizar su nombre).
+    session_device: Option<String>,
     token: Option<PairToken>,
     fails: u32,
     lockout_until: Option<Instant>,
@@ -207,6 +209,7 @@ impl Core {
                 active_session: None,
                 next_session: 1,
                 device_name: None,
+                session_device: None,
                 token: None,
                 fails: 0,
                 lockout_until: None,
@@ -318,6 +321,7 @@ impl Core {
             i.active_session = None;
             i.present = false;
             i.device_name = None;
+            i.session_device = None;
             i.battery = None;
             i.charging = false;
             i.saver = false;
@@ -446,6 +450,9 @@ impl Core {
                     i.charging = v["charging"].as_bool().unwrap_or(false);
                     i.saver = v["saver"].as_bool().unwrap_or(false);
                     i.optimized = v["optimized"].as_bool().unwrap_or(false);
+                }
+                if let Some(name) = v["name"].as_str() {
+                    self.rename_session_device(name);
                 }
                 let _ = h.emit("state", self.snapshot());
             }
@@ -752,6 +759,27 @@ impl Core {
         i.devices.retain(|x| x.id != d.id);
         i.devices.push(d);
         self.save_devices(&i.devices);
+    }
+
+    /// Anota qué móvil abrió la sesión.
+    pub fn set_session_device(&self, id: &str) {
+        self.inner.lock().unwrap().session_device = Some(id.to_string());
+    }
+
+    /// El móvil dice cómo se llama (el nombre que le puso el usuario o el comercial, no el código de modelo): se guarda en su
+    /// ficha. Solo cambia el nombre del móvil de la sesión actual; se limpia y se limita antes de mostrarlo.
+    fn rename_session_device(&self, name: &str) {
+        let name: String = name.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(60).collect();
+        let mut i = self.inner.lock().unwrap();
+        if name.is_empty() || i.device_name.as_deref() == Some(name.as_str()) {
+            return;
+        }
+        let Some(id) = i.session_device.clone() else { return };
+        i.device_name = Some(name.clone());
+        if let Some(d) = i.devices.iter_mut().find(|d| d.id == id) {
+            d.name = name;
+            self.save_devices(&i.devices);
+        }
     }
 
     pub fn remove_device(&self, id: &str) {

@@ -2,14 +2,14 @@
 
 ## Qué necesitas
 
-| En el PC | En el móvil |
-|---|---|
-| Windows 10 u 11 de 64 bits | Android 8 o superior (probado en Android 17, Pixel 9 Pro) |
-| El instalador `SyncroUmbral_0.3.0_x64-setup.exe` | El archivo `app-release.apk` (versión de producción: no depurable, firmada con tu clave) |
-| Conexión a Internet solo si falta WebView2 (Windows 11 ya lo trae) | Estar en la **misma red WiFi** que el PC |
-| `adb` y `scrcpy` solo para el **modo completo** (SyncroUmbral los descarga por ti, ver paso 5) | Depuración inalámbrica o USB, solo para el **modo completo** |
+| | Modo básico (lo mínimo) | Modo completo (además) |
+|---|---|---|
+| PC | Windows 10 u 11 de 64 bits con `SyncroUmbral-x.y.z-setup.exe` | `adb` y `scrcpy`: se instalan con un botón dentro de SyncroUmbral, sin administrador |
+| Móvil | Android 8 o superior con `SyncroUmbral-x.y.z-android.apk` | Opciones de desarrollador y depuración (USB o inalámbrica) |
+| Conexión | Los dos en la **misma red WiFi** | Cable USB, o la misma red para la depuración inalámbrica |
 
-No hace falta instalar Rust, Node ni Android Studio: eso es solo para compilar (ver el README).
+Los dos archivos se descargan de [Releases](https://github.com/JDR404/syncroumbral/releases). No hace falta instalar Rust, Node ni Android Studio.
+Internet solo se usa para descargar y para las actualizaciones.
 
 ## Dos modos de uso: básico y completo
 
@@ -76,7 +76,7 @@ Si la red está marcada como "Pública" en Windows, el móvil no podrá llegar: 
 
 ## 4. Vincular
 
-1. En el PC: pestaña **Móviles y ajustes**, "Mostrar QR de vinculación". Debajo del QR aparece la **huella de este PC** (por ejemplo `bc32-d877-964e`).
+1. En el PC: pestaña **Móviles y ajustes**, **Generar código**. Debajo del QR aparece la **huella de este PC** (por ejemplo `bc32-d877-964e`).
 2. En el móvil: "Escanear QR del PC". Si no tiene cámara de Google, copia el código de la opción "Sin cámara" y pégalo en el móvil.
 3. El móvil **pide confirmar** y muestra el nombre, la dirección y la huella del PC. **Compara la huella con la del PC**; si no coincide o no fuiste tú quien
    mostró el código, cancela. (Un QR ajeno no vincula nada sin tu confirmación.)
@@ -94,20 +94,39 @@ En el móvil pulsa **Enviar notificación de prueba**. En el PC debe aparecer un
 y así queda comprobado que las notificaciones llegan y que el PC puede responderlas.
 Si el móvil muestra "notificaciones: no" en su pantalla principal, falta conceder el acceso del paso 3.4.
 
-## 5. Pestaña Aplicaciones: `adb`
+## 5. Modo completo: depuración por USB o inalámbrica
 
-Listar apps funciona sin `adb`. Abrir, detener, extraer APK, borrar datos y desinstalar sí lo necesitan.
+Solo para abrir apps del móvil en el PC y para detener, borrar datos, desinstalar o extraer APK. Listar apps funciona sin esto.
+Todo se hace en SyncroUmbral, **Móviles y ajustes**, tarjeta **Modo completo: qué necesita**.
 
-1. **Instalar `adb`:** en SyncroUmbral, pestaña **Móviles y ajustes**, tarjeta **Herramientas**, pulsa "Instalar" junto a adb. SyncroUmbral descarga una versión fija
-   (platform-tools r37.0.2) de los servidores de Google (`dl.google.com`) a su propia carpeta de datos, sin permisos de administrador, y **solo la instala si su SHA-256
-   coincide con el incrustado en SyncroUmbral**.
-   Si ya tienes adb, lo usa: busca `%ANDROID_HOME%\platform-tools\adb.exe`, luego el que descargó SyncroUmbral y por último `adb` en el `PATH`.
-2. En el móvil activa las **Opciones de desarrollador** (Ajustes, Acerca del teléfono, toca 7 veces "Número de compilación").
-3. **Por cable:** activa "Depuración USB", conecta el cable y acepta el aviso en el móvil. En SyncroUmbral, "Activar modo cable".
-4. **Por WiFi (sin cable):** activa "Depuración inalámbrica" y entra en "Vincular dispositivo con código de sincronización": el móvil muestra una
-   dirección IP:puerto y un código de 6 dígitos. En SyncroUmbral, tarjeta **Depuración inalámbrica**, pulsa "Detectar el móvil en la red" (rellena la dirección),
-   escribe el código y pulsa "Emparejar". Solo hace falta la primera vez. Después SyncroUmbral localiza el móvil solo.
-   Android apaga la depuración inalámbrica al cambiar de red o reiniciar: hay que volver a activarla (no hace falta emparejar otra vez).
+### Paso 1. Herramientas en el PC
+
+Pulsa **Instalar adb** e **Instalar scrcpy**. SyncroUmbral descarga versiones fijas de sus sitios oficiales (Google y GitHub) a su propia carpeta,
+sin permisos de administrador, y **solo las instala si su SHA-256 coincide con el incrustado en el programa**. Si ya tienes `adb`, lo usa.
+
+### Paso 2. Opciones de desarrollador en el móvil
+
+Ajustes > Acerca del teléfono > toca **7 veces** «Número de compilación». En Xiaomi, Redmi y POCO se toca «Versión de HyperOS» (o «Versión de MIUI»)
+y las opciones quedan en Ajustes > Ajustes adicionales > Opciones de desarrollador. En la app del móvil, pestaña **Info**, hay un botón que las abre.
+
+### Paso 3a. Con cable (lo más sencillo)
+
+1. Activa **Depuración USB**. En Xiaomi activa también **Instalar vía USB** (pide tener sesión de cuenta Xiaomi).
+2. Conecta el cable y acepta en el móvil «¿Permitir depuración?» (marca «Permitir siempre»).
+3. En el PC pulsa **Comprobar conexión**.
+
+Si el PC no ve el móvil: prueba otro cable (algunos solo cargan), cambia el modo USB a «Transferir archivos» e instala el controlador USB del
+fabricante si Windows no lo reconoce.
+
+### Paso 3b. Sin cable (Android 11 o superior)
+
+1. Activa **Depuración inalámbrica** (el móvil y el PC en la misma red).
+2. Entra en ella y toca **Vincular dispositivo con código**. Deja esa pantalla abierta: si se cierra, cambian el código y el puerto.
+3. En el PC pulsa **Buscar el móvil** (rellena la dirección). Si no lo encuentra, escribe la «Dirección IP y puerto» que muestra esa pantalla.
+4. Escribe el código de 6 dígitos, pulsa **Emparejar** y después **Comprobar conexión**.
+
+Solo se empareja una vez. Android apaga la depuración inalámbrica al reiniciar o cambiar de red: basta con volver a activarla.
+Para desactivarlo todo: apaga la depuración, o en esa pantalla borra este PC de los dispositivos vinculados.
 
 ## 6. Abrir apps del móvil en ventanas del PC: `scrcpy`
 
@@ -247,5 +266,6 @@ actualizar la app instalada (habría que desinstalar y volver a vincular). El AP
 | Conecta pero el PC se bloquea cada pocos segundos | Android mata el servicio | Optimización de batería e inicio automático (paso 3.4) |
 | "Código de vinculación inválido o caducado" | Pasaron 5 minutos o ya se usó | Genera un QR nuevo |
 | "Huella del PC no coincide" (el móvil no conecta) | El móvil tiene guardado otro PC | Vuelve a escanear el QR del PC correcto |
-| Aplicaciones: "No hay acceso por adb" | Falta `adb` o la depuración | Paso 5 |
+| Aplicaciones: "No hay acceso por adb" | Falta `adb` o la depuración | Paso 5 y «Comprobar conexión» |
+| En Xiaomi no llegan notificaciones o la app se cierra | HyperOS la cierra en segundo plano | En la app, Permisos > «Inicio automático»; candado en apps recientes; batería «Sin restricciones» |
 | El explorador dice "Falta el permiso de acceso a todos los archivos" | Permiso sin conceder | Botón "Permitir acceso a los archivos" en el móvil |

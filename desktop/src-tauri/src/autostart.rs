@@ -23,6 +23,20 @@ fn data_dir() -> PathBuf {
     std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir()).join("app.syncroapp.umbral")
 }
 
+/// ¿Se está ejecutando una copia suelta (desde Descargas o una carpeta temporal) en vez del programa instalado? Una copia así
+/// no se anota sola para arrancar con Windows: un programa sin firma que lo hace desde Descargas parece malicioso al antivirus.
+pub fn is_loose_copy(exe: &Path, temp: &Path) -> bool {
+    let p = exe.to_string_lossy().to_lowercase().replace('/', "\\");
+    let temp = temp.to_string_lossy().to_lowercase().replace('/', "\\");
+    let temp = temp.trim_end_matches('\\');
+    p.contains("\\downloads\\") || p.contains("\\descargas\\") || (!temp.is_empty() && p.starts_with(&format!("{temp}\\")))
+}
+
+/// `is_loose_copy` para el ejecutable en marcha.
+pub fn running_loose_copy() -> bool {
+    std::env::current_exe().map(|e| is_loose_copy(&e, &std::env::temp_dir())).unwrap_or(false)
+}
+
 /// Línea de comando exacta que debe quedar en la clave Run: ruta entre comillas (válida aunque tenga espacios) y `--background`.
 pub fn command_for(exe: &Path) -> String {
     format!("\"{}\" --background", exe.display())
@@ -114,6 +128,9 @@ pub fn repair_plan(existing: Option<&str>, exe: &Path, installed: Option<&Path>,
 pub fn repair_autostart() -> String {
     if data_dir().join(OFF_MARKER).exists() {
         return "inicio con Windows desactivado por el usuario: no se toca".into();
+    }
+    if running_loose_copy() {
+        return "copia suelta (Descargas o temporal): la entrada de inicio no se toca".into();
     }
     let existing = autostart_value();
     let Ok(exe) = std::env::current_exe() else {
@@ -210,6 +227,16 @@ pub fn reg_run(args: &[&str]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn copies_run_from_downloads_or_temp_are_loose() {
+        let temp = Path::new(r"C:\Users\a\AppData\Local\Temp\");
+        let loose = |p: &str| super::is_loose_copy(Path::new(p), temp);
+        assert!(loose(r"C:\Users\a\Downloads\SyncroUmbral-0.7.6-windows-x64.exe"));
+        assert!(loose(r"D:\Descargas\syncroumbral.exe"));
+        assert!(loose(r"C:\Users\a\AppData\Local\Temp\x\syncroumbral.exe"));
+        assert!(!loose(r"C:\Users\a\AppData\Local\SyncroUmbral\syncroumbral.exe"));
+    }
+
     use super::*;
 
     const EXE: &str = r"C:\Users\ana maria\AppData\Local\SyncroUmbral\syncroumbral.exe";

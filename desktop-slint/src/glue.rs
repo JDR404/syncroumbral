@@ -1490,6 +1490,50 @@ pub fn wire(win: &AppWindow, ctx: &Arc<Ctx>) {
             let _ = c.core.call("set_mode", json!({ "advanced": on })).await;
         });
     });
+    // Modo completo: emparejar la depuración inalámbrica y comprobar el acceso desde la propia aplicación.
+    let c = ctx.clone();
+    win.on_adb_detect(move || {
+        let c = c.clone();
+        c.ui(|w| w.set_adb_message("Buscando el móvil en la red...".into()));
+        c.rt.clone().spawn_blocking(move || {
+            let found = crate::adb::pairing_services().into_iter().next();
+            c.ui(move |w| match found {
+                Some(addr) => {
+                    w.set_adb_addr(addr.into());
+                    w.set_adb_message("Móvil encontrado. Escribe el código de 6 dígitos que muestra y pulsa «Emparejar».".into());
+                }
+                None => w.set_adb_message(
+                    "No veo ningún móvil esperando el código. Comprueba que adb está instalado y deja abierta en el móvil la pantalla «Vincular dispositivo con código».".into(),
+                ),
+            });
+        });
+    });
+    let c = ctx.clone();
+    win.on_adb_pair(move |addr, code| {
+        let (c, addr, code) = (c.clone(), addr.trim().to_string(), code.trim().to_string());
+        c.ui(|w| w.set_adb_message("Emparejando...".into()));
+        c.rt.clone().spawn_blocking(move || {
+            let msg = match crate::adb::pair(&addr, &code) {
+                Ok(_) => "Emparejado. Pulsa «Comprobar conexión».".to_string(),
+                Err(e) => format!("No se pudo emparejar: {e}"),
+            };
+            c.ui(move |w| w.set_adb_message(msg.into()));
+        });
+    });
+    let c = ctx.clone();
+    win.on_adb_check(move || {
+        let c = c.clone();
+        c.ui(|w| w.set_adb_message("Comprobando...".into()));
+        c.rt.clone().spawn_blocking(move || {
+            let ip = c.core.phone_ip();
+            let msg = match crate::adb::find_device(ip.as_deref()) {
+                Ok(serial) => format!("Listo: el modo completo tiene acceso al móvil ({serial})."),
+                Err(e) => e,
+            };
+            c.refresh_tools();
+            c.ui(move |w| w.set_adb_message(msg.into()));
+        });
+    });
     let c = ctx.clone();
     win.on_install_tool(move |which| {
         let (c, which) = (c.clone(), which.to_string());
@@ -2088,16 +2132,17 @@ impl Ctx {
                 .then(|| u.to_string())
             })
         };
-        Some((tag.trim_start_matches('v').to_string(), find("windows-x64.exe")?, find("SHA256SUMS.txt")?, find("SHA256SUMS.txt.sig")?))
+        Some((tag.trim_start_matches('v').to_string(), find("setup.exe")?, find("SHA256SUMS.txt")?, find("SHA256SUMS.txt.sig")?))
     }
 
-    /// Descarga la versión nueva, comprueba su huella SHA-256 contra la de la misma publicación, reemplaza el ejecutable y lo reinicia.
+    /// Descarga el instalador de la versión nueva, comprueba la firma de la lista de huellas y su SHA-256, y lo ejecuta en
+    /// silencio: él cierra la aplicación, instala y la vuelve a abrir. El programa no se reescribe a sí mismo.
     fn do_update(self: &Arc<Self>) {
         let me = self.clone();
         self.status("Descargando la actualización...");
         self.rt.spawn_blocking(move || {
             let r = (|| -> Result<(), String> {
-                let (ver, exe_url, sums_url, sig_url) = me.check_update().ok_or("Ya tienes la última versión (o la publicación no está firmada)")?;
+                let (ver, setup_url, sums_url, sig_url) = me.check_update().ok_or("Ya tienes la última versión (o la publicación no está firmada)")?;
                 let get = |u: &str| -> Result<Vec<u8>, String> {
                     let mut v = Vec::new();
                     let resp = ureq::get(u).set("User-Agent", "SyncroUmbral").timeout(Duration::from_secs(300)).call().map_err(|e| e.to_string())?;
@@ -2111,8 +2156,8 @@ impl Ctx {
                     return Err("La firma de la actualización no es válida: no se instala".into());
                 }
                 let sums = String::from_utf8(sums_raw).map_err(|e| e.to_string())?;
-                let bin = get(&exe_url)?;
-                let name = exe_url.rsplit('/').next().unwrap_or("");
+                let bin = get(&setup_url)?;
+                let name = setup_url.rsplit('/').next().unwrap_or("");
                 let want = sums.lines().find_map(|l| {
                     let (h, n) = l.split_once(' ')?;
                     (n.trim().trim_start_matches('*') == name).then(|| h.to_lowercase())
@@ -2121,28 +2166,22 @@ impl Ctx {
                 if hex::encode(Sha256::digest(&bin)) != want {
                     return Err("La huella de la descarga no coincide: no se instala".into());
                 }
-                let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-                let old = exe.with_extension("old");
-                let _ = std::fs::remove_file(&old);
-                std::fs::rename(&exe, &old).map_err(|e| e.to_string())?; // un ejecutable en marcha se puede renombrar
-                if let Err(e) = std::fs::write(&exe, &bin) {
-                    let _ = std::fs::rename(&old, &exe);
-                    return Err(e.to_string());
+                let updates = me.core.dir.join("updates");
+                let _ = std::fs::remove_dir_all(&updates); // instaladores de actualizaciones anteriores
+                std::fs::create_dir_all(&updates).map_err(|e| e.to_string())?;
+                let setup = updates.join(format!("SyncroUmbral-{ver}-setup.exe"));
+                std::fs::write(&setup, &bin).map_err(|e| e.to_string())?;
+                // Con el programa instalado se guarda una copia para volver atrás si la versión nueva no arranca (ver
+                // `shell.rs`, `rollback_files`). Desde una copia suelta no: el instalador deja el programa en su carpeta.
+                if !crate::autostart::running_loose_copy() {
+                    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+                    std::fs::copy(&exe, exe.with_extension("old")).map_err(|e| e.to_string())?;
+                    let _ = std::fs::write(me.core.dir.join("update-pending"), format!("{}\n0", env!("CARGO_PKG_VERSION")));
                 }
-                // Si se instaló con el instalador, se actualiza la versión que muestra Windows en «Aplicaciones instaladas».
-                let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\SyncroUmbral";
-                if crate::autostart::reg_run(&["query", key, "/v", "DisplayVersion"]) {
-                    crate::autostart::reg_run(&["add", key, "/v", "DisplayVersion", "/t", "REG_SZ", "/d", &ver, "/f"]);
-                }
-                // Marca de «actualización por confirmar»: la versión nueva la borra cuando llega a estar lista. Si no llega
-                // (dos arranques seguidos sin lograrlo), vuelve sola a la anterior (ver `shell.rs`, `rollback_files`).
-                let _ = std::fs::write(me.core.dir.join("update-pending"), format!("{}\n0", env!("CARGO_PKG_VERSION")));
-                // Se abre con la ventana visible (el usuario acaba de pulsar «Actualizar ahora») y sabiendo de qué versión viene,
-                // para mostrar el aviso «Actualizado a…» con las novedades.
-                std::process::Command::new(&exe)
-                    .arg(format!("--updated-from={}", env!("CARGO_PKG_VERSION")))
+                std::process::Command::new(&setup)
+                    .args(["/S", "/ACTUALIZACION"])
                     .spawn()
-                    .map_err(|e| e.to_string())?;
+                    .map_err(|e| format!("No se pudo abrir el instalador: {e}"))?;
                 Ok(())
             })();
             match r {
@@ -2671,6 +2710,13 @@ mod novedades_tests {
 
 /// Muestra en Ajustes si el inicio con Windows funcionará y, si no, por qué.
 fn refresh_autostart_status(w: &AppWindow) {
+    if crate::autostart::running_loose_copy() {
+        w.set_autostart_status(
+            "Estás usando una copia suelta (Descargas o carpeta temporal). Instala SyncroUmbral con el archivo setup.exe: así arranca con Windows y se actualiza sin problemas.".into(),
+        );
+        w.set_autostart_problem(true);
+        return;
+    }
     let e = crate::autostart::estado();
     w.set_autostart_status(e.texto().into());
     w.set_autostart_problem(e.es_problema());

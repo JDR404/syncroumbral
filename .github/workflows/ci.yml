@@ -49,6 +49,13 @@ jobs:
           if (-not (Test-Path $key)) { throw "No se registró en Aplicaciones instaladas" }
           $run = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').SyncroUmbral
           if ($run -ne ('"{0}\syncroumbral.exe" --background' -f $dir)) { throw "Entrada de inicio incorrecta: $run" }
+          # Actualización: como la hace la propia app (/ACTUALIZACION) conserva la copia .old para poder volver atrás.
+          Start-Sleep -Seconds 3
+          Set-Content "$dir\syncroumbral.old" "anterior"
+          $act = Start-Process $setup -ArgumentList '/S', '/ACTUALIZACION', "/D=$dir" -PassThru
+          if (-not $act.WaitForExit(120000)) { throw "La actualización no terminó en 2 minutos" }
+          if (-not (Test-Path "$dir\syncroumbral.old")) { throw "La actualización borró la copia para volver atrás" }
+          if (-not (Test-Path "$dir\syncroumbral.exe")) { throw "La actualización no dejó el programa" }
           $un = Start-Process "$dir\uninstall.exe" -ArgumentList '/S' -PassThru
           $null = $un.WaitForExit(120000)
           Start-Sleep -Seconds 10   # el desinstalador se copia a %TEMP% y sigue trabajando allí

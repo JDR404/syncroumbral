@@ -13,8 +13,8 @@ android {
         applicationId = "app.syncroapp.umbral"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.7.8"
+        versionCode = 15
+        versionName = "0.7.9"
     }
 
     // La clave de firma NO está en el repositorio: cada quien genera la suya (ver docs/INSTALACION.md) y la describe en

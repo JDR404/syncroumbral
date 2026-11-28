@@ -9,6 +9,14 @@ object Link {
 
     fun send(msg: JSONObject): Boolean = ws?.send(msg.toString()) ?: false
 
+    /**
+     * El nombre del teléfono tal como lo ve su dueño («Redmi Note 13 Pro+ 5G»). `Build.MODEL` en muchas marcas es un código
+     * interno («23090RA98G»), así que solo se usa si el sistema no tiene nombre.
+     */
+    fun deviceName(ctx: android.content.Context): String =
+        android.provider.Settings.Global.getString(ctx.contentResolver, android.provider.Settings.Global.DEVICE_NAME)
+            ?.takeIf { it.isNotBlank() } ?: android.os.Build.MODEL
+
     /** Estado del móvil que el PC muestra en su cabecera. */
     fun sendStatus(ctx: android.content.Context) {
         val i = ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) ?: return
@@ -20,6 +28,7 @@ object Link {
         val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
         send(
             JSONObject().put("t", "status").put("battery", level * 100 / scale).put("charging", charging)
+                .put("name", deviceName(ctx))
                 // Avisos para el PC: con el ahorro de batería activo o con SyncroUmbral "optimizado", Android puede cortar la conexión.
                 .put("saver", pm.isPowerSaveMode)
                 .put("optimized", !pm.isIgnoringBatteryOptimizations(ctx.packageName))
