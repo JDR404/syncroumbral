@@ -218,6 +218,7 @@ export component AppWindow inherits Window {
     callback app-action(string);
     callback web-open(int);
     callback web-forget(int);
+    callback web-shortcut(int);
     callback add-service(string, string);
     callback remove-service(int);
     callback make-qr();
@@ -868,7 +869,16 @@ export component AppWindow inherits Window {
                                 VerticalLayout {
                                     alignment: center;
                                     spacing: 6px;
-                                    Pill { label: "Abrir"; height: 32px; min-width: 84px; clicked => { root.web-open(i); } }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: end;
+                                        // Estrella: acceso directo en el Escritorio y en el menú junto al reloj.
+                                        Pill { icon-d: Icons.star; kind: s.shortcut ? 0 : 2; height: 32px;
+                                            hint: s.shortcut ? "Quitar el acceso directo de " + s.name + "." : "Acceso directo: pone " + s.name + " en el Escritorio y junto al reloj para abrirlo sin entrar aquí.";
+                                            hovered(h) => { root.hover-hint = h; }
+                                            clicked => { root.web-shortcut(i); } }
+                                        Pill { label: "Abrir"; height: 32px; min-width: 84px; clicked => { root.web-open(i); } }
+                                    }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         if s.has-session: Pill { label: "Olvidar"; kind: 3; height: 26px; min-width: 60px; clicked => { root.web-forget(i); } }

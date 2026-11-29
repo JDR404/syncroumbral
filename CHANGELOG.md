@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+## 0.8.0 — 2026-11-28
+
+### Qué ha cambiado
+- **Accesos directos a tus mensajerías**: en Mensajería, la estrella de cada servicio lo pone en el Escritorio y en el menú del icono junto al reloj. Se abre solo esa ventana, sin pasar por SyncroUmbral. Si la aplicación está bloqueada, se abre al desbloquearla (o al acercar el móvil).
+- Abrir un servicio que ya estaba abierto trae su ventana al frente.
+- Las tarjetas de ajustes en dos columnas ya no dejan huecos.
+
+### Detalles técnicos
+- `shortcuts.rs` (`IShellLinkW`), argumento `--web=ID`, mensaje `web` a la instancia en marcha y menú de bandeja dinámico. El móvil no cambia salvo el número de versión.
+
 ## 0.7.9 — 2026-11-27
 
 ### Qué ha cambiado

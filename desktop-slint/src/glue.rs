@@ -49,6 +49,8 @@ struct AppEntry {
 }
 
 pub struct Ctx {
+    /// Servicio pedido por un acceso directo mientras la aplicación estaba bloqueada: se abre al desbloquear.
+    pending_web: Mutex<Option<String>>,
     albums: Mutex<Vec<AlbumMeta>>,
     album: Mutex<String>,
     app_icons: Mutex<HashMap<String, slint::SharedPixelBuffer<slint::Rgba8Pixel>>>,
@@ -411,6 +413,7 @@ fn qr_image(payload: &str) -> Option<slint::Image> {
 impl Ctx {
     pub fn new(core: Arc<Core>, rt: tokio::runtime::Handle, win: slint::Weak<AppWindow>) -> Arc<Self> {
         Arc::new(Ctx {
+            pending_web: Default::default(),
             albums: Mutex::new(Vec::new()),
             album: Mutex::new(String::new()),
             app_icons: Mutex::new(HashMap::new()),
@@ -540,6 +543,11 @@ impl Ctx {
         refresh_autostart_status(w);
         self.refresh_disk();
         w.set_services(model(self.services()));
+        // Un acceso directo pulsado con la aplicación bloqueada se atiende ahora.
+        if let Some(id) = self.pending_web.lock().unwrap().take() {
+            let me = self.clone();
+            slint::Timer::single_shot(Duration::from_millis(100), move || me.open_service(&id));
+        }
         self.push_notifs();
         self.load_pc(None);
         self.load_phone(None);
@@ -1026,11 +1034,80 @@ impl Ctx {
 
     // ---------------------------------------------------------------- mensajería (Edge aislado)
 
+    /// Abre un servicio por su identificador (accesos directos). Bloqueada, la aplicación no abre nada: lo apunta, avisa
+    /// y lo abre al desbloquear.
+    pub fn open_service(self: &Arc<Self>, id: &str) {
+        let Some(idx) = self.all_services().iter().position(|s| s.id == id) else {
+            self.status("Ese servicio ya no existe");
+            show_main();
+            return;
+        };
+        if self.core.is_locked() {
+            *self.pending_web.lock().unwrap() = Some(id.to_string());
+            show_main();
+            self.status("Desbloquea SyncroUmbral (o acerca el móvil) y se abrirá");
+            return;
+        }
+        self.web_open(idx);
+    }
+
+    /// Al arrancar desde un acceso directo: se espera unos segundos a que el móvil se conecte antes de mostrar la ventana.
+    pub fn open_service_when_ready(self: &Arc<Self>, id: String) {
+        *self.pending_web.lock().unwrap() = Some(id);
+        let me = self.clone();
+        slint::Timer::single_shot(Duration::from_secs(8), move || {
+            let waiting = me.pending_web.lock().unwrap().clone();
+            if let Some(id) = waiting {
+                me.open_service(&id);
+            }
+        });
+    }
+
+    /// (identificador, nombre) de los servicios con acceso directo, en el orden de la lista.
+    pub fn favorites(&self) -> Vec<(String, String)> {
+        let marked = self.settings.lock().unwrap().shortcuts.clone();
+        self.all_services().into_iter().filter(|s| marked.contains(&s.id)).map(|s| (s.id, s.name)).collect()
+    }
+
+    /// Pone o quita el acceso directo de un servicio (Escritorio y bandeja).
+    fn web_shortcut(self: &Arc<Self>, idx: usize) {
+        let Some(s) = self.all_services().into_iter().nth(idx) else { return };
+        let on = {
+            let mut st = self.settings.lock().unwrap();
+            if st.shortcuts.contains(&s.id) {
+                st.shortcuts.retain(|x| *x != s.id);
+                false
+            } else {
+                st.shortcuts.push(s.id.clone());
+                true
+            }
+        };
+        self.save_settings();
+        let msg = if !on {
+            crate::shortcuts::remove(&s.name);
+            format!("Acceso directo de {} quitado", s.name)
+        } else if crate::autostart::running_loose_copy() {
+            // Un acceso a una copia suelta dejaría de funcionar al borrarla de Descargas.
+            format!("{} añadido junto al reloj. Para el icono del Escritorio, instala SyncroUmbral con el setup.exe", s.name)
+        } else {
+            match crate::shortcuts::create(&s.name, &s.id) {
+                Ok(()) => format!("{} añadido al Escritorio y al menú junto al reloj", s.name),
+                Err(e) => format!("{} añadido junto al reloj; no se pudo crear el icono del Escritorio: {e}", s.name),
+            }
+        };
+        crate::shell::refresh_tray(self);
+        let list = self.services();
+        self.ui(move |w| w.set_services(model(list)));
+        self.status(msg);
+    }
+
     fn services(&self) -> Vec<ServiceItem> {
+        let marked = self.settings.lock().unwrap().shortcuts.clone();
         self.all_services()
             .into_iter()
             .map(|s| ServiceItem {
                 has_session: self.core.dir.join("web-edge").join(&s.id).exists(),
+                shortcut: marked.contains(&s.id),
                 initial: s.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into()).into(),
                 id: s.id.into(),
                 name: s.name.into(),
@@ -1057,6 +1134,7 @@ impl Ctx {
             let mut map = self.edge.lock().unwrap();
             if let Some(ch) = map.get_mut(&s.id) {
                 if matches!(ch.try_wait(), Ok(None)) {
+                    focus_window_of(ch.id());
                     drop(map);
                     self.status(format!("{} ya está abierto", s.name));
                     return;
@@ -1150,6 +1228,20 @@ fn pc_destination(open: &str) -> String {
 }
 
 #[cfg(test)]
+mod settings_tests {
+    use super::Settings;
+
+    #[test]
+    fn settings_saved_by_an_older_version_are_kept() {
+        let old = r#"{"lock_windows":true,"hide_content":false,"mute_words":"oferta","photo_backup":false}"#;
+        let s: Settings = serde_json::from_str(old).expect("debe leerse aunque falten campos nuevos");
+        assert!(s.lock_windows);
+        assert_eq!(s.mute_words, "oferta");
+        assert!(s.shortcuts.is_empty() && s.custom_services.is_empty());
+    }
+}
+
+#[cfg(test)]
 mod destination_tests {
     use super::*;
 
@@ -1163,6 +1255,33 @@ mod destination_tests {
         assert_eq!(pc_destination("D:\\Fotos"), "D:\\Fotos");
     }
 }
+
+/// Trae al frente la ventana de un servicio ya abierto.
+#[cfg(windows)]
+fn focus_window_of(pid: u32) {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE,
+    };
+    unsafe extern "system" fn each(h: HWND, wanted: LPARAM) -> i32 {
+        let mut owner = 0u32;
+        GetWindowThreadProcessId(h, &mut owner);
+        if owner == wanted as u32 && IsWindowVisible(h) != 0 {
+            if IsIconic(h) != 0 {
+                ShowWindow(h, SW_RESTORE);
+            }
+            SetForegroundWindow(h);
+            return 0; // basta con la primera ventana visible
+        }
+        1
+    }
+    unsafe {
+        EnumWindows(Some(each), pid as LPARAM);
+    }
+}
+
+#[cfg(not(windows))]
+fn focus_window_of(_pid: u32) {}
 
 const UPDATE_KEY: &str = "umbral-update";
 
@@ -1427,6 +1546,8 @@ pub fn wire(win: &AppWindow, ctx: &Arc<Ctx>) {
     win.on_web_open(move |i| c.web_open(i as usize));
     let c = ctx.clone();
     win.on_web_forget(move |i| c.web_forget(i as usize));
+    let c = ctx.clone();
+    win.on_web_shortcut(move |i| c.web_shortcut(i as usize));
 
     // ---- ajustes
     let c = ctx.clone();
@@ -1825,6 +1946,8 @@ mod code_tests {
 // copia de fotos, envío rápido y actualizaciones
 
 #[derive(Serialize, serde::Deserialize, Default, Clone)]
+// Sin esto, un ajuste nuevo haría fallar la lectura del archivo de una versión anterior y se perderían todos los ajustes.
+#[serde(default)]
 struct Settings {
     lock_windows: bool,
     hide_content: bool,
@@ -1834,6 +1957,8 @@ struct Settings {
     backup_since: u64,
     backed_up: Vec<String>,
     custom_services: Vec<CustomService>,
+    /// Servicios con acceso directo (Escritorio y menú de la bandeja).
+    shortcuts: Vec<String>,
 }
 
 /// Los ajustes de la interfaz van en `ui-settings.json`. `settings.json` es del agente (sellado con firma): la 0.4.0 escribía aquí por error
@@ -2600,8 +2725,14 @@ impl Ctx {
             Self::kill_tree(&mut c);
         }
         let _ = std::fs::remove_dir_all(self.core.dir.join("web-edge").join(&s.id));
-        self.settings.lock().unwrap().custom_services.retain(|x| x.id != s.id);
+        {
+            let mut st = self.settings.lock().unwrap();
+            st.custom_services.retain(|x| x.id != s.id);
+            st.shortcuts.retain(|x| *x != s.id);
+        }
         self.save_settings();
+        crate::shortcuts::remove(&s.name);
+        crate::shell::refresh_tray(self);
         let list = self.services();
         self.ui(move |w| w.set_services(model(list)));
         self.status(format!("{} quitado", s.name));

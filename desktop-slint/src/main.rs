@@ -44,6 +44,7 @@ mod glue;
 #[cfg(test)]
 mod glue_tests;
 mod shell;
+mod shortcuts;
 
 slint::include_modules!();
 
