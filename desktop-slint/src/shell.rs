@@ -79,6 +79,8 @@ pub fn run() {
 
     // `--send RUTA` (menú del Explorador): la copia en marcha recibe el archivo; si no hay, se envía cuando esta arranque.
     let send_arg: Option<String> = std::env::args().skip_while(|a| a != "--send").nth(1);
+    // `--web=ID` (accesos directos del Escritorio): abrir solo ese servicio de mensajería.
+    let web_arg = crate::shortcuts::service_arg(std::env::args());
 
     // `--updated-from=VERSION`: la lanza la versión anterior justo antes de cerrarse tras actualizar. Esa copia vieja aún
     // ocupa el puerto de instancia única unos instantes: hay que esperar a que lo suelte, no pedirle que se muestre.
@@ -116,9 +118,15 @@ pub fn run() {
                 }
                 Err(e) => {
                     if let Ok(mut s) = TcpStream::connect(("127.0.0.1", SINGLE_PORT)) {
-                        let _ = match &send_arg {
-                            Some(p) => s.write_all(format!("send\n{p}").as_bytes()),
-                            None => s.write_all(b"show"),
+                        // La copia en marcha podrá traer su ventana al frente (Windows solo lo permite si quien tiene el foco lo cede).
+                        #[cfg(windows)]
+                        unsafe {
+                            windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(u32::MAX);
+                        }
+                        let _ = match (&send_arg, &web_arg) {
+                            (Some(p), _) => s.write_all(format!("send\n{p}").as_bytes()),
+                            (None, Some(id)) => s.write_all(format!("web\n{id}").as_bytes()),
+                            (None, None) => s.write_all(b"show"),
                         };
                         startlog("ya había otra copia en marcha: se le pidió mostrar la ventana");
                         return;
@@ -269,6 +277,9 @@ pub fn run() {
                 if let Some(path) = msg.strip_prefix("send\n") {
                     let (ctx, path) = (ctx3.clone(), path.to_string());
                     let _ = slint::invoke_from_event_loop(move || glue::queue_send(&ctx, path));
+                } else if let Some(id) = msg.strip_prefix("web\n").filter(|id| crate::shortcuts::valid_id(id)) {
+                    let (ctx, id) = (ctx3.clone(), id.to_string());
+                    let _ = slint::invoke_from_event_loop(move || ctx.open_service(&id));
                 } else if !msg.is_empty() {
                     let _ = slint::invoke_from_event_loop(glue::show_main);
                 }
@@ -277,7 +288,8 @@ pub fn run() {
     }
 
     // El icono debe vivir mientras corra el bucle de eventos.
-    let _tray = make_tray(ctx.clone());
+    let tray = make_tray(ctx.clone());
+    TRAY.with(|t| *t.borrow_mut() = tray);
 
     win.window().on_close_requested(|| slint::CloseRequestResponse::HideWindow);
 
@@ -307,6 +319,9 @@ pub fn run() {
     ctx.start_update_check();
     if let Some(p) = send_arg {
         glue::queue_send(&ctx, p);
+    }
+    if let Some(id) = web_arg {
+        ctx.open_service_when_ready(id);
     }
     // Resto de una actualización anterior.
     if let Ok(exe) = std::env::current_exe() {
@@ -423,27 +438,25 @@ fn icon() -> Option<tray_icon::Icon> {
 }
 
 fn make_tray(ctx: Arc<Ctx>) -> Option<tray_icon::TrayIcon> {
-    use tray_icon::menu::{Menu, MenuEvent, MenuItem};
+    use tray_icon::menu::MenuEvent;
     use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    let open = MenuItem::new("Abrir SyncroUmbral", true, None);
-    let lock = MenuItem::new("Bloquear ahora", true, None);
-    let quit = MenuItem::new("Salir", true, None);
-    let menu = Menu::new();
-    menu.append_items(&[&open, &lock, &quit]).ok()?;
-    let (open_id, lock_id, quit_id) = (open.id().clone(), lock.id().clone(), quit.id().clone());
-
+    let menu = tray_menu(&ctx.favorites())?;
     MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
-        if e.id == open_id {
+        let id: &str = e.id.as_ref();
+        if id == TRAY_OPEN {
             let _ = slint::invoke_from_event_loop(glue::show_main);
-        } else if e.id == lock_id {
+        } else if id == TRAY_LOCK {
             let ctx = ctx.clone();
             ctx.core.lock_now();
             ctx.core.notify(&SlintUi(ctx.clone()));
-        } else if e.id == quit_id {
+        } else if id == TRAY_QUIT {
             let _ = slint::invoke_from_event_loop(|| {
                 let _ = slint::quit_event_loop();
             });
+        } else if let Some(service) = id.strip_prefix(TRAY_WEB) {
+            let (ctx, service) = (ctx.clone(), service.to_string());
+            let _ = slint::invoke_from_event_loop(move || ctx.open_service(&service));
         }
     }));
     TrayIconEvent::set_event_handler(Some(|e: TrayIconEvent| {
@@ -459,7 +472,43 @@ fn make_tray(ctx: Arc<Ctx>) -> Option<tray_icon::TrayIcon> {
     if let Some(i) = icon() {
         b = b.with_icon(i);
     }
-    b.build().ok()
+    let tray = b.build().ok()?;
+    Some(tray)
+}
+
+const TRAY_OPEN: &str = "umbral-abrir";
+const TRAY_LOCK: &str = "umbral-bloquear";
+const TRAY_QUIT: &str = "umbral-salir";
+const TRAY_WEB: &str = "web:";
+
+/// Menú junto al reloj: primero los accesos directos elegidos y debajo las órdenes de siempre.
+fn tray_menu(favorites: &[(String, String)]) -> Option<tray_icon::menu::Menu> {
+    use tray_icon::menu::{Menu, MenuItem, PredefinedMenuItem};
+    let menu = Menu::new();
+    for (id, name) in favorites {
+        menu.append(&MenuItem::with_id(format!("{TRAY_WEB}{id}"), name, true, None)).ok()?;
+    }
+    if !favorites.is_empty() {
+        menu.append(&PredefinedMenuItem::separator()).ok()?;
+    }
+    for (id, label) in [(TRAY_OPEN, "Abrir SyncroUmbral"), (TRAY_LOCK, "Bloquear ahora"), (TRAY_QUIT, "Salir")] {
+        menu.append(&MenuItem::with_id(id, label, true, None)).ok()?;
+    }
+    Some(menu)
+}
+
+thread_local! {
+    /// El icono de la bandeja vive en el hilo de la interfaz mientras corre el programa.
+    static TRAY: std::cell::RefCell<Option<tray_icon::TrayIcon>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Rehace el menú de la bandeja tras cambiar los accesos directos (solo desde el hilo de la interfaz).
+pub fn refresh_tray(ctx: &Arc<Ctx>) {
+    TRAY.with(|t| {
+        if let (Some(tray), Some(menu)) = (t.borrow().as_ref(), tray_menu(&ctx.favorites())) {
+            tray.set_menu(Some(Box::new(menu)));
+        }
+    });
 }
 
 
