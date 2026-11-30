@@ -21,7 +21,13 @@ pub fn valid_id(id: &str) -> bool {
 pub fn file_name(name: &str) -> String {
     let clean: String = name.chars().filter(|c| !c.is_control() && !"\\/:*?\"<>|".contains(*c)).collect();
     let clean = clean.trim().trim_end_matches('.');
-    format!("{} (SyncroUmbral).lnk", if clean.is_empty() { "Mensajería" } else { clean })
+    format!("SyncroUmbral {}.lnk", if clean.is_empty() { "Mensajería" } else { clean })
+}
+
+/// Nombre que usaba la 0.8.0, para reemplazar esos accesos.
+fn old_file_name(name: &str) -> String {
+    let new = file_name(name);
+    format!("{} (SyncroUmbral).lnk", new.trim_start_matches("SyncroUmbral ").trim_end_matches(".lnk"))
 }
 
 /// El Escritorio real del usuario (puede estar dentro de OneDrive).
@@ -35,7 +41,7 @@ fn desktop() -> Result<PathBuf, String> {
 }
 
 /// Crea (o reemplaza) en `dir` el acceso que abre el servicio `id` con el programa `exe`.
-fn create_in(dir: &Path, exe: &Path, name: &str, id: &str) -> Result<PathBuf, String> {
+fn create_in(dir: &Path, exe: &Path, name: &str, id: &str, icon: Option<&Path>) -> Result<PathBuf, String> {
     if !valid_id(id) {
         return Err("Identificador de servicio no válido".into());
     }
@@ -48,7 +54,7 @@ fn create_in(dir: &Path, exe: &Path, name: &str, id: &str) -> Result<PathBuf, St
             link.SetPath(&HSTRING::from(exe.as_os_str()))?;
             link.SetArguments(&HSTRING::from(format!("--web={id} --background")))?;
             link.SetDescription(&HSTRING::from(format!("Abrir {name} con SyncroUmbral")))?;
-            link.SetIconLocation(&HSTRING::from(exe.as_os_str()), 0)?;
+            link.SetIconLocation(&HSTRING::from(icon.unwrap_or(exe).as_os_str()), 0)?;
             let persist: IPersistFile = link.cast()?;
             persist.Save(&HSTRING::from(file.as_os_str()), true)?;
             Ok(())
@@ -61,15 +67,24 @@ fn create_in(dir: &Path, exe: &Path, name: &str, id: &str) -> Result<PathBuf, St
     Ok(file)
 }
 
-pub fn create(name: &str, id: &str) -> Result<(), String> {
+pub fn create(name: &str, id: &str, icon: Option<&Path>) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    create_in(&desktop()?, &exe, name, id).map(|_| ())
+    let dir = desktop()?;
+    create_in(&dir, &exe, name, id, icon)?;
+    let _ = std::fs::remove_file(dir.join(old_file_name(name)));
+    Ok(())
+}
+
+/// ¿Queda en el Escritorio el acceso con el nombre de la 0.8.0?
+pub fn has_old(name: &str) -> bool {
+    desktop().is_ok_and(|d| d.join(old_file_name(name)).exists())
 }
 
 /// Quita el acceso del Escritorio, si está.
 pub fn remove(name: &str) {
     if let Ok(d) = desktop() {
         let _ = std::fs::remove_file(d.join(file_name(name)));
+        let _ = std::fs::remove_file(d.join(old_file_name(name)));
     }
 }
 
@@ -89,9 +104,10 @@ mod tests {
 
     #[test]
     fn file_names_are_safe_for_windows() {
-        assert_eq!(file_name("WhatsApp"), "WhatsApp (SyncroUmbral).lnk");
-        assert_eq!(file_name("a/b:c*?."), "abc (SyncroUmbral).lnk");
-        assert_eq!(file_name("  "), "Mensajería (SyncroUmbral).lnk");
+        assert_eq!(file_name("WhatsApp"), "SyncroUmbral WhatsApp.lnk");
+        assert_eq!(file_name("a/b:c*?."), "SyncroUmbral abc.lnk");
+        assert_eq!(file_name("  "), "SyncroUmbral Mensajería.lnk");
+        assert_eq!(old_file_name("WhatsApp"), "WhatsApp (SyncroUmbral).lnk");
     }
 
     #[test]
@@ -99,10 +115,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("umbral-acceso-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = std::env::current_exe().unwrap();
-        let file = create_in(&dir, &exe, "WhatsApp", "whatsapp").unwrap();
+        let file = create_in(&dir, &exe, "WhatsApp", "whatsapp", None).unwrap();
         // Un .lnk empieza por el tamaño de su cabecera (0x4C).
         assert_eq!(std::fs::read(&file).unwrap()[0], 0x4C);
-        assert!(create_in(&dir, &exe, "x", "../x").is_err());
+        assert!(create_in(&dir, &exe, "x", "../x", None).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

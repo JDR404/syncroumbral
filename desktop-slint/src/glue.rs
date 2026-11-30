@@ -854,14 +854,17 @@ impl Ctx {
             });
             return;
         }
-        let mut height = 8.0f32;
-        for n in &items {
-            height += 64.0
-                + if n.reply_index >= 0 { 46.0 } else { 0.0 }
-                + if n.call { 48.0 } else { 0.0 }
-                + if n.actions.row_count() > 0 && !n.call { 42.0 } else { 0.0 }
-                + 8.0;
-        }
+        // Mismas medidas que NotifSize en notif.slint: con ellas se recorta la ventana alrededor de cada tarjeta.
+        let cards: Vec<f32> = items
+            .iter()
+            .map(|n| {
+                64.0 + if n.reply_index >= 0 { 46.0 } else { 0.0 }
+                    + if n.call { 48.0 } else { 0.0 }
+                    + if n.actions.row_count() > 0 && !n.call { 42.0 } else { 0.0 }
+                    + if n.code.is_empty() { 0.0 } else { 42.0 }
+            })
+            .collect();
+        let height = cards.iter().fold(8.0f32, |total, h| total + h + 8.0);
         let has_call = items.iter().any(|n| n.call);
         let me = self.clone();
         TOAST.with(|t| {
@@ -894,15 +897,18 @@ impl Ctx {
                 w.window().with_winit_window(|ww| ww.set_skip_taskbar(true));
                 place_bottom_right(w, 400.0, height);
             }
+            shape_toast(w, &cards);
         });
         // La ventana real se crea en la siguiente vuelta del bucle de eventos y solo entonces se conoce la escala de la pantalla
         // (125 %, 150 %...). Sin recolocar, el primer aviso quedaba cortado por la derecha y por abajo en pantallas escaladas.
         for ms in [30u64, 150, 500] {
+            let cards = cards.clone();
             slint::Timer::single_shot(Duration::from_millis(ms), move || {
                 TOAST.with(|t| {
                     if let Some(w) = t.borrow().as_ref() {
                         let h = w.window().size().to_logical(w.window().scale_factor()).height;
                         place_bottom_right(w, 400.0, if h > 0.0 { h } else { height });
+                        shape_toast(w, &cards);
                     }
                 });
             });
@@ -1083,22 +1089,49 @@ impl Ctx {
             }
         };
         self.save_settings();
-        let msg = if !on {
-            crate::shortcuts::remove(&s.name);
-            format!("Acceso directo de {} quitado", s.name)
-        } else if crate::autostart::running_loose_copy() {
-            // Un acceso a una copia suelta dejaría de funcionar al borrarla de Descargas.
-            format!("{} añadido junto al reloj. Para el icono del Escritorio, instala SyncroUmbral con el setup.exe", s.name)
-        } else {
-            match crate::shortcuts::create(&s.name, &s.id) {
-                Ok(()) => format!("{} añadido al Escritorio y al menú junto al reloj", s.name),
-                Err(e) => format!("{} añadido junto al reloj; no se pudo crear el icono del Escritorio: {e}", s.name),
-            }
-        };
         crate::shell::refresh_tray(self);
         let list = self.services();
         self.ui(move |w| w.set_services(model(list)));
-        self.status(msg);
+        if !on {
+            crate::shortcuts::remove(&s.name);
+            self.status(format!("Acceso directo de {} quitado", s.name));
+        } else if crate::autostart::running_loose_copy() {
+            // Un acceso a una copia suelta dejaría de funcionar al borrarla de Descargas.
+            self.status(format!("{} añadido junto al reloj. Para el icono del Escritorio, instala SyncroUmbral con el setup.exe", s.name));
+        } else {
+            self.status(format!("Creando el acceso directo de {}...", s.name));
+            self.make_shortcut(s.id, s.name, s.url, true);
+        }
+    }
+
+    /// Descarga el icono del servicio (en segundo plano) y crea su icono en el Escritorio.
+    fn make_shortcut(self: &Arc<Self>, id: String, name: String, url: String, announce: bool) {
+        let me = self.clone();
+        self.rt.spawn_blocking(move || {
+            let icon = crate::icons::prepare(&me.core.dir, &id, &name, &url);
+            // Mientras se descargaba, el usuario pudo quitar el acceso.
+            if !me.settings.lock().unwrap().shortcuts.contains(&id) {
+                return;
+            }
+            match crate::shortcuts::create(&name, &id, icon.as_deref()) {
+                Ok(()) if announce => me.status(format!("{name} añadido al Escritorio y al menú junto al reloj")),
+                Ok(()) => {}
+                Err(e) => me.status(format!("{name} está junto al reloj; no se pudo crear el icono del Escritorio: {e}")),
+            }
+        });
+    }
+
+    /// Los accesos creados por la 0.8.0 pasan a «SyncroUmbral Servicio» con el icono del servicio.
+    pub fn upgrade_shortcuts(self: &Arc<Self>) {
+        if crate::autostart::running_loose_copy() {
+            return;
+        }
+        let marked = self.settings.lock().unwrap().shortcuts.clone();
+        for s in self.all_services() {
+            if marked.contains(&s.id) && crate::shortcuts::has_old(&s.name) {
+                self.make_shortcut(s.id, s.name, s.url, false);
+            }
+        }
     }
 
     fn services(&self) -> Vec<ServiceItem> {
@@ -1295,6 +1328,47 @@ fn update_notice(ver: &str) -> Value {
         "actions": [{ "index": 0, "title": "Actualizar ahora", "reply": false }]
     })
 }
+
+/// Recorta la ventana emergente a la forma de sus tarjetas: sin esto, Windows muestra un rectángulo oscuro detrás de las
+/// esquinas redondeadas y entre un aviso y otro.
+#[cfg(windows)]
+fn shape_toast(w: &ToastWindow, cards: &[f32]) {
+    use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use slint::winit_030::WinitWindowAccessor;
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    w.window().with_winit_window(|ww| {
+        let Ok(handle) = ww.window_handle() else { return };
+        let RawWindowHandle::Win32(handle) = handle.as_raw() else { return };
+        let hwnd = handle.hwnd.get() as windows_sys::Win32::Foundation::HWND;
+        let scale = ww.scale_factor() as f32;
+        let px = |v: f32| (v * scale).round() as i32;
+        unsafe {
+            // La región se mide desde la esquina de la ventana, que puede no coincidir con la del área dibujada.
+            let mut origin = POINT { x: 0, y: 0 };
+            let mut frame = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            ClientToScreen(hwnd, &mut origin);
+            GetWindowRect(hwnd, &mut frame);
+            let (dx, dy) = (origin.x - frame.left, origin.y - frame.top);
+            let region = CreateRectRgn(0, 0, 0, 0);
+            let mut top = 8.0f32;
+            for h in cards {
+                let card = CreateRoundRectRgn(dx + px(8.0), dy + px(top), dx + px(392.0) + 1, dy + px(top + h) + 1, px(32.0), px(32.0));
+                CombineRgn(region, region, card, RGN_OR);
+                DeleteObject(card);
+                top += h + 8.0;
+            }
+            // Si Windows acepta la región, pasa a ser suya.
+            if SetWindowRgn(hwnd, region, 1) == 0 {
+                DeleteObject(region);
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn shape_toast(_: &ToastWindow, _: &[f32]) {}
 
 #[cfg(windows)]
 fn place_bottom_right(w: &ToastWindow, width: f32, height: f32) {
