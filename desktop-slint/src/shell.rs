@@ -320,6 +320,9 @@ pub fn run() {
     if let Some(p) = send_arg {
         glue::queue_send(&ctx, p);
     }
+    if boot::data_dir_arg().is_none() {
+        ctx.upgrade_shortcuts();
+    }
     if let Some(id) = web_arg {
         ctx.open_service_when_ready(id);
     }

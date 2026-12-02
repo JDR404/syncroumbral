@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+## 0.8.1 — 2026-11-29
+
+### Qué ha cambiado
+- Los accesos directos se llaman **«SyncroUmbral WhatsApp»** (o el servicio que sea) y llevan **su icono**, que se descarga de la web oficial de ese servicio al marcar la estrella. Si no se consigue, se usa un cuadro de color con la inicial.
+- Los accesos creados con la 0.8.0 se renombran solos.
+- Los avisos emergentes del PC ya se ven con **las esquinas redondeadas**, sin el cuadro oscuro que tenían detrás.
+
+### Detalles técnicos
+- `icons.rs`: lee los `<link rel="icon">` de la página (solo https, máximo 1 MB por archivo) y guarda `icons/<id>.ico` en la carpeta de datos. El móvil no cambia salvo el número de versión.
+
 ## 0.8.0 — 2026-11-28
 
 ### Qué ha cambiado

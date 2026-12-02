@@ -45,6 +45,7 @@ mod glue;
 mod glue_tests;
 mod shell;
 mod shortcuts;
+mod icons;
 
 slint::include_modules!();
 
