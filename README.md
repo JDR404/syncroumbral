@@ -6,7 +6,7 @@
 > está abierta. Si se va, la aplicación se bloquea y oculta todo lo que había en pantalla. Sin móvil, solo se abre con una clave de respaldo.
 > Además trae al PC tus notificaciones, tus archivos y tus apps.
 
-Estado: **beta 0.8.2** · PC con interfaz nativa Slint (la versión Tauri de `desktop/` queda como referencia y ya no se publica) · Parte del portafolio de **SyncroApp** · Desarrollador: SyncroApp, `syncroapp.dev@gmail.com`
+Estado: **beta 0.8.3** · PC con interfaz nativa Slint (la versión Tauri de `desktop/` queda como referencia y ya no se publica) · Parte del portafolio de **SyncroApp** · Desarrollador: SyncroApp, `syncroapp.dev@gmail.com`
 (nombre anterior del proyecto: Umbral) · Seguridad: [docs/AUDITORIA_SEGURIDAD.md](docs/AUDITORIA_SEGURIDAD.md)
 
 Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
@@ -45,7 +45,7 @@ Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
 - **Apps del móvil en el PC.** "Abrir en el PC" abre cualquier app en su propia ventana (scrcpy, pantalla virtual: el móvil puede seguir
   bloqueado y dormido). La sesión vive en el móvil, así que no hay que volver a iniciar sesión.
 - **Mensajería web.** WhatsApp, Instagram, Facebook, Messenger y Telegram en sus clientes web oficiales, cada uno en su
-  propia ventana de Edge, aislada y con la sesión guardada en el PC; se cierra al bloquear.
+  propia ventana de Edge (o de Chrome o Brave si no hay Edge), aislada y con la sesión guardada en el PC; se cierra al bloquear.
 - **Llamadas.** Aviso con sonido en el PC y botones Contestar y Rechazar (llamadas normales y de WhatsApp). Opcionalmente silencia el
   resto de sonidos del PC mientras suena. El audio de la conversación sigue en el móvil.
 - **Aplicaciones.** Mosaico con los iconos reales de las apps, búsqueda y acciones; abrir, detener, ajustes, extraer APK, borrar datos y desinstalar (por adb).

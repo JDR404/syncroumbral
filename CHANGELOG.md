@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 0.8.3 — 2026-12-04
+
+### Qué ha cambiado
+- Las mensajerías ya no dependen de que Microsoft Edge esté instalado: si falta, se abren con **Google Chrome** o **Brave**. Si no hay ninguno de los tres, el mensaje lo explica.
+
+### Detalles técnicos
+- `browser_exe` en `glue.rs` prueba Edge, Chrome y Brave en `Program Files (x86)`, `Program Files` y `AppData\Local`. Los perfiles siguen en `web-edge/<servicio>` para conservar las sesiones. El móvil no cambia salvo el número de versión.
+
 ## 0.8.2 — 2026-12-03
 
 ### Qué ha cambiado
