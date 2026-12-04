@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+## 0.8.2 — 2026-12-03
+
+### Qué ha cambiado
+- Si una transferencia falla, ahora se avisa también en el mensaje de estado de abajo con el motivo (antes solo cambiaba el texto de la barra de progreso y era fácil no verlo).
+- Arreglado: al arrastrar archivos a la ventana de SyncroUmbral **sin haber abierto antes una carpeta del móvil**, el envío no llegaba. Ahora se crea la carpeta Descargas/SyncroUmbral del móvil y los archivos caen ahí. También arregla el botón «Enviar al móvil» en ese caso.
+
+### Detalles técnicos
+- `transfer.rs`: `mkdir` del destino antes de `ls` (el móvil responde «No es una carpeta» si no existe). Prueba nueva con un móvil simulado. El móvil no cambia salvo el número de versión.
+
 ## 0.8.1 — 2026-11-29
 
 ### Qué ha cambiado

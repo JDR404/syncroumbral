@@ -787,8 +787,12 @@ impl Ctx {
             "running" => (true, format!("{label} · {} de {}", fmt_size(done), fmt_size(total))),
             "done" => (false, format!("Terminado: {label}")),
             "cancelled" => (false, "Transferencia cancelada".to_string()),
-            _ => (false, if msg.is_empty() { "Transferencia fallida".to_string() } else { msg }),
+            _ => (false, if msg.is_empty() { "Transferencia fallida".to_string() } else { format!("Transferencia fallida: {msg}") }),
         };
+        // Un fallo no puede pasar desapercibido en la barra de abajo: también se avisa en el mensaje de estado.
+        if state == "error" {
+            self.status(text.clone());
+        }
         let refresh = state == "done";
         self.ui(move |w| {
             w.set_transfer_active(active);
