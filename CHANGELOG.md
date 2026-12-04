@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 0.8.4 — 2026-12-04
+
+### Qué ha cambiado
+- Arreglado: en algunos PC los avisos emergentes salían con la barra de título de Windows (con minimizar y cerrar) tapando el primer aviso.
+
+### Detalles técnicos
+- `shape_toast`: antes de recortar la ventana con `SetWindowRgn` se le quitan `WS_CAPTION`, `WS_SYSMENU`, los botones de minimizar y maximizar y el borde de tamaño (winit los deja puestos y solo oculta la zona no cliente). El móvil no cambia salvo el número de versión.
+
 ## 0.8.3 — 2026-12-04
 
 ### Qué ha cambiado

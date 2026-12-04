@@ -1346,7 +1346,10 @@ fn shape_toast(w: &ToastWindow, cards: &[f32]) {
     use slint::winit_030::WinitWindowAccessor;
     use windows_sys::Win32::Foundation::{POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, GetWindowRect, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_NOZORDER, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    };
     w.window().with_winit_window(|ww| {
         let Ok(handle) = ww.window_handle() else { return };
         let RawWindowHandle::Win32(handle) = handle.as_raw() else { return };
@@ -1354,6 +1357,14 @@ fn shape_toast(w: &ToastWindow, cards: &[f32]) {
         let scale = ww.scale_factor() as f32;
         let px = |v: f32| (v * scale).round() as i32;
         unsafe {
+            // La ventana de avisos conserva por dentro el estilo «con barra de título» y solo se oculta su zona no cliente; al
+            // recortarla con una región, Windows puede volver a dibujar esa barra (con minimizar y cerrar). Se le quita el estilo.
+            let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+            let plain = (style & !((WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME) as isize)) | WS_POPUP as isize;
+            if plain != style {
+                SetWindowLongPtrW(hwnd, GWL_STYLE, plain);
+                SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            }
             // La región se mide desde la esquina de la ventana, que puede no coincidir con la del área dibujada.
             let mut origin = POINT { x: 0, y: 0 };
             let mut frame = RECT { left: 0, top: 0, right: 0, bottom: 0 };
