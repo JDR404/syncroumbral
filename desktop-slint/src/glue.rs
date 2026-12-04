@@ -1042,7 +1042,7 @@ impl Ctx {
         });
     }
 
-    // ---------------------------------------------------------------- mensajería (Edge aislado)
+    // ---------------------------------------------------------------- mensajería (navegador aislado: Edge, o Chrome/Brave si falta)
 
     /// Abre un servicio por su identificador (accesos directos). Bloqueada, la aplicación no abre nada: lo apunta, avisa
     /// y lo abre al desbloquear.
@@ -1154,12 +1154,17 @@ impl Ctx {
             .collect()
     }
 
-    fn edge_exe() -> Option<std::path::PathBuf> {
-        ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
-            .iter()
-            .filter_map(|v| std::env::var(v).ok())
-            .map(|b| std::path::PathBuf::from(b).join(r"Microsoft\Edge\Application\msedge.exe"))
-            .find(|p| p.exists())
+    /// El navegador con el que se abren las mensajerías: Edge y, si no está, Chrome o Brave (aceptan las mismas opciones `--app`
+    /// y `--user-data-dir`). Devuelve el programa y su nombre para los mensajes.
+    fn browser_exe() -> Option<(std::path::PathBuf, &'static str)> {
+        const BROWSERS: [(&str, &str); 3] = [
+            (r"Microsoft\Edge\Application\msedge.exe", "Microsoft Edge"),
+            (r"Google\Chrome\Application\chrome.exe", "Google Chrome"),
+            (r"BraveSoftware\Brave-Browser\Applicationrave.exe", "Brave"),
+        ];
+        let bases: Vec<std::path::PathBuf> =
+            ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(|v| std::env::var(v).ok()).map(std::path::PathBuf::from).collect();
+        BROWSERS.iter().find_map(|(rel, name)| bases.iter().map(|b| b.join(rel)).find(|p| p.exists()).map(|p| (p, *name)))
     }
 
     fn web_open(self: &Arc<Self>, idx: usize) {
@@ -1178,8 +1183,8 @@ impl Ctx {
                 }
             }
         }
-        let Some(exe) = Self::edge_exe() else {
-            self.status("No se encontró Microsoft Edge en este PC");
+        let Some((exe, _)) = Self::browser_exe() else {
+            self.status("Para abrir la mensajería hace falta Microsoft Edge, Google Chrome o Brave, y no hay ninguno instalado en este PC");
             return;
         };
         let profile = self.core.dir.join("web-edge").join(&s.id);
@@ -2747,7 +2752,7 @@ impl PaneState {
     }
 }
 
-/// Dirección https válida para abrir como servicio: sin espacios ni comillas (se pasa a Edge como argumento).
+/// Dirección https válida para abrir como servicio: sin espacios ni comillas (se pasa al navegador como argumento).
 fn valid_service_url(u: &str) -> bool {
     let u = u.trim();
     let Some(rest) = u.strip_prefix("https://") else { return false };

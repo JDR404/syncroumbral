@@ -37,7 +37,7 @@ agente real a través de la interfaz Slint (clave, archivos, notificaciones, QR,
 - **Notificaciones**: tarjetas con respuesta, botones del reproductor, llamadas (contestar y colgar), descartar, limpiar todas.
 - **Aviso emergente** abajo a la derecha (sin robar el foco, sin icono en la barra de tareas, se cierra solo salvo en llamadas).
 - **Aplicaciones del móvil**: lista, abrir en una ventana del PC (scrcpy), detener, ajustes de la app.
-- **Mensajería** (WhatsApp, Instagram, Facebook, Messenger, Telegram): cada servicio en una ventana propia de Edge (`--app`) con perfil
+- **Mensajería** (WhatsApp, Instagram, Facebook, Messenger, Telegram): cada servicio en una ventana propia de Edge (`--app`; si no hay Edge, de Chrome o Brave) con perfil
   aislado y la sesión guardada; se cierra al bloquear. Es la única parte que usa un navegador, y solo mientras la abres.
 - **Móviles y ajustes**: móviles vinculados, **QR de vinculación** con huella, inicio con Windows, silenciado en llamadas, modo completo,
   instalar adb y scrcpy.
