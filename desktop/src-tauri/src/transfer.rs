@@ -289,6 +289,9 @@ pub async fn run_upload<H: Ui>(h: H, core: Arc<Core>, id: u64, items: Vec<Item>,
 }
 
 async fn upload<H: Ui>(job: &Job<'_, H>, items: Vec<Item>, remote_dir: String) -> Result<(), String> {
+    // La carpeta de destino puede no existir todavía (p. ej. Descargas/SyncroUmbral la primera vez): se crea antes de leerla,
+    // porque el móvil responde «No es una carpeta» al listar una que no existe y la subida entera fallaba.
+    job.core.call("mkdir", json!({"path": remote_dir})).await?;
     let existing = job.core.call("ls", json!({"path": remote_dir})).await?;
     let taken: HashSet<String> = existing["items"]
         .as_array()

@@ -898,3 +898,37 @@ async fn removing_a_device_cuts_its_live_session() {
     let mut again = connect(h.port, &h.fp).await.unwrap();
     assert_eq!(login(&mut again, &key).await["msg"], "dispositivo no vinculado");
 }
+
+/// Enviar a una carpeta del móvil que aún no existe (p. ej. Descargas/SyncroUmbral la primera vez): el PC debe crearla antes de
+/// listarla, porque el móvil contesta «No es una carpeta» al listar una inexistente y la subida entera fallaba.
+#[tokio::test]
+async fn sending_to_a_folder_that_does_not_exist_yet_creates_it_first() {
+    let h = harness(Duration::from_secs(10)).await;
+    let key = SigningKey::random(&mut rand::rngs::OsRng);
+    pair_device(&h, &key).await;
+    let mut ws = connect(h.port, &h.fp).await.unwrap();
+    assert_eq!(login(&mut ws, &key).await["t"], "ok");
+    settle().await;
+
+    let dir = std::env::temp_dir().join(format!("umbral-envio-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("hola.txt");
+    std::fs::write(&file, b"hola").unwrap();
+    let item = crate::transfer::Item { path: file.to_string_lossy().into_owned(), name: "hola.txt".into(), dir: false, size: 4 };
+    let (core, id) = (h.core.clone(), h.core.next_job_id());
+    let task = tokio::spawn(crate::transfer::run_upload(NoUi, core, id, vec![item], "Download/SyncroUmbral".into()));
+
+    let mut ops = Vec::new();
+    for _ in 0..3 {
+        let req = hear(&mut ws).await;
+        let op = req["op"].as_str().unwrap_or("").to_string();
+        let data = if op == "ls" { json!({"items": []}) } else { json!({"n": 4, "size": 4}) };
+        say(&mut ws, json!({"t": "res", "id": req["id"], "ok": true, "data": data})).await;
+        ops.push((op, req["path"].as_str().unwrap_or("").to_string()));
+    }
+    task.await.unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ops[0], ("mkdir".to_string(), "Download/SyncroUmbral".to_string()));
+    assert_eq!(ops[1].0, "ls");
+    assert_eq!(ops[2], ("write".to_string(), "Download/SyncroUmbral/hola.txt".to_string()));
+}
