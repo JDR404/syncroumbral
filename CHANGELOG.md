@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 0.8.5 — 2026-12-06
+
+### Qué ha cambiado
+- Arreglado: en algunos PC los avisos emergentes seguían mostrando el texto «SyncroUmbral: notificaciones» encima del primer aviso.
+
+### Detalles técnicos
+- La ventana de avisos ya no tiene título (en Slint y con `SetWindowTextW` en cada recorte, que ahora se repite hasta los 4 s). El móvil no cambia salvo el número de versión.
+
 ## 0.8.4 — 2026-12-04
 
 ### Qué ha cambiado
