@@ -905,7 +905,7 @@ impl Ctx {
         });
         // La ventana real se crea en la siguiente vuelta del bucle de eventos y solo entonces se conoce la escala de la pantalla
         // (125 %, 150 %...). Sin recolocar, el primer aviso quedaba cortado por la derecha y por abajo en pantallas escaladas.
-        for ms in [30u64, 150, 500] {
+        for ms in [30u64, 150, 500, 1500, 4000] {
             let cards = cards.clone();
             slint::Timer::single_shot(Duration::from_millis(ms), move || {
                 TOAST.with(|t| {
@@ -1347,7 +1347,7 @@ fn shape_toast(w: &ToastWindow, cards: &[f32]) {
     use windows_sys::Win32::Foundation::{POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, GetWindowRect, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        GetWindowLongPtrW, GetWindowRect, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
         SWP_NOZORDER, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
     };
     w.window().with_winit_window(|ww| {
@@ -1365,6 +1365,8 @@ fn shape_toast(w: &ToastWindow, cards: &[f32]) {
                 SetWindowLongPtrW(hwnd, GWL_STYLE, plain);
                 SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
             }
+            // Sin título: aun sin barra, Windows puede dibujar su texto sobre el aviso.
+            SetWindowTextW(hwnd, [0u16].as_ptr());
             // La región se mide desde la esquina de la ventana, que puede no coincidir con la del área dibujada.
             let mut origin = POINT { x: 0, y: 0 };
             let mut frame = RECT { left: 0, top: 0, right: 0, bottom: 0 };
