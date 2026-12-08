@@ -81,7 +81,7 @@ distinta de la del APK de GitHub: quien tenga una debe desinstalarla para pasar 
 
 ## Instrucciones para el revisor (en inglés)
 
-> The app pairs with the free open-source Windows program (https://github.com/JDR404/syncroumbral/releases/latest).
+> The app pairs with the free open-source Windows program (https://github.com/JDR404/syncroumbral/releases).
 > 1. Install the Windows setup, open it and create a backup key. 2. On the PC open "Móviles y ajustes" and press "Generar código".
 > 3. On the phone accept the data notice, tap "Escanear QR del PC" (both on the same Wi-Fi) and confirm the fingerprint.
 > 4. On the phone open "Permisos" and tap "Configurar paso a paso". 5. On the PC open Messages, Calls, Files and Notifications.

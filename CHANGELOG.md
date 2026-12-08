@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+## 0.8.6 — 2026-12-07
+
+### Qué ha cambiado
+- Arreglado de raíz: la barra de título que salía sobre los avisos emergentes desde la 0.8.1. La causaba la forma en que se redondeaban las esquinas; las 0.8.4 y 0.8.5 no la quitaban del todo.
+- Seguridad: se actualiza la librería que lee los mensajes entre el móvil y el PC (`serde_json`), que tenía dos fallos publicados.
+- Los avisos usan ahora el redondeo de Windows 11, sin margen oscuro alrededor. En Windows 10 las esquinas quedan rectas.
+
+### Detalles técnicos
+- Se elimina `SetWindowRgn` (y los cambios de estilo y título que intentaban compensarlo). La ventana mide lo que sus tarjetas y pide `DWMWCP_ROUND` con `set_corner_preference` de winit. El móvil no cambia salvo el número de versión.
+
 ## 0.8.5 — 2026-12-06
 
 ### Qué ha cambiado
