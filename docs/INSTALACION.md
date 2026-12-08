@@ -58,6 +58,8 @@ Si la red está marcada como "Pública" en Windows, el móvil no podrá llegar: 
 
 1. Pasa `app-release.apk` al móvil (cable, nube, WhatsApp a ti mismo...) y ábrelo. Para generarlo, ver "Compilar el APK de producción" más abajo.
 2. Android pedirá permitir "instalar apps desconocidas" para la app desde la que lo abras. Acéptalo.
+**Si tienes una versión anterior a la 0.9.0:** el identificador de la app cambió y Android la ve como otra. Desinstala la vieja, instala la nueva y vuelve a vincular y dar los permisos.
+
 3. Google Play Protect puede advertir porque el APK no viene de Play Store. Pulsa "Instalar de todas formas".
    **Si en vez de advertir lo bloquea** ("Se bloqueó la app para proteger tu dispositivo. Esta app puede solicitar acceso a datos sensibles"): es la protección
    contra fraude de Google, que rechaza apps instaladas a mano que piden acceso a notificaciones y permisos parecidos (SyncroUmbral los necesita de verdad). Dos salidas:
@@ -77,7 +79,7 @@ Si la red está marcada como "Pública" en Windows, el móvil no podrá llegar: 
 ## 4. Vincular
 
 1. En el PC: pestaña **Móviles y ajustes**, **Generar código**. Debajo del QR aparece la **huella de este PC** (por ejemplo `bc32-d877-964e`).
-2. En el móvil: "Escanear QR del PC". Si no tiene cámara de Google, copia el código de la opción "Sin cámara" y pégalo en el móvil.
+2. En el móvil: "Escanear QR del PC". La primera vez pide permiso de cámara. Si no quieres darlo o la cámara no lee, copia el código de la opción "Sin cámara" y pégalo en el móvil.
 3. El móvil **pide confirmar** y muestra el nombre, la dirección y la huella del PC. **Compara la huella con la del PC**; si no coincide o no fuiste tú quien
    mostró el código, cancela. (Un QR ajeno no vincula nada sin tu confirmación.)
 4. El PC debe mostrar "(tu móvil) conectado" en verde. El código sirve una sola vez y caduca en 5 minutos.
@@ -251,7 +253,7 @@ keyPassword=...
 
 Y compila: `cd android` y `gradlew assembleRelease` → `app\build\outputs\apk\release\app-release.apk` (unos 600 KB). Guarda la clave: sin ella no podrás
 actualizar la app instalada (habría que desinstalar y volver a vincular). El APK de depuración (`assembleDebug`) solo sirve para desarrollo: es depurable y trae intents de prueba. Se instala como otra app
-(`app.syncroapp.umbral.debug`), así que puede convivir con la de producción sin tocar su vinculación.
+(`dev.syncroapp.syncroumbral.debug`), así que puede convivir con la de producción sin tocar su vinculación.
 
 ## Desinstalar
 

@@ -29,9 +29,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
 
 /**
@@ -690,6 +688,10 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        IntentIntegrator.parseActivityResult(requestCode, resultCode, data)?.let { scanned ->
+            scanned.contents?.let { pair(it) } // sin contenido: se cerró el lector sin leer nada
+            return
+        }
         if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null) return
         val uris = ArrayList<Uri>()
         data.data?.let { uris += it }
@@ -857,10 +859,13 @@ class MainActivity : Activity() {
     }
 
     private fun scan() {
-        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(this, options).startScan()
-            .addOnSuccessListener { pair(it.rawValue.orEmpty()) }
-            .addOnFailureListener { toast("No se pudo escanear: ${it.message}") }
+        // La cámara se lee dentro de la app; la pantalla del lector pide el permiso la primera vez.
+        IntentIntegrator(this)
+            .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+            .setPrompt("Apunta al código QR de SyncroUmbral en tu PC")
+            .setBeepEnabled(false)
+            .setOrientationLocked(false)
+            .initiateScan()
     }
 
     /**

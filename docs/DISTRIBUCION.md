@@ -31,7 +31,7 @@ Lo siguiente es lo que se necesita; los detalles exactos cambian y deben confirm
    [Bitdefender](https://www.bitdefender.com/en-au/blog/hotforsecurity/google-developer-verification-sideloaded-apps),
    [Notebookcheck](https://www.notebookcheck.net/Android-will-block-sideloading-of-unverified-apps-starting-next-year.1097806.0.html),
    [heise](https://heise.de/-11076901). Confirmar en el blog oficial de Android Developers.
-2. **Identificador de aplicación definitivo.** `app.syncroapp.umbral`. En Play y en la verificación el id queda ligado a la app: no cambiarlo.
+2. **Identificador de aplicación definitivo.** `dev.syncroapp.syncroumbral` (desde la 0.9.0). En Play y en la verificación el id queda ligado a la app: no cambiarlo.
 3. **Clave de firma propia y estable** (CN=SyncroUmbral, O=SyncroApp). Con la misma clave se actualizan todas las versiones. Guardarla fuera del repositorio
    y con copia de seguridad: si se pierde, hay que publicar una app nueva.
 4. **Publicación en Play (opcional pero la vía más limpia):** pruebas internas o cerradas en Google Play Console permiten instalar sin el aviso de

@@ -6,7 +6,7 @@
 > está abierta. Si se va, la aplicación se bloquea y oculta todo lo que había en pantalla. Sin móvil, solo se abre con una clave de respaldo.
 > Además trae al PC tus notificaciones, tus archivos y tus apps.
 
-Estado: **beta 0.8.6** · PC con interfaz nativa Slint (la versión Tauri de `desktop/` queda como referencia y ya no se publica) · Parte del portafolio de **SyncroApp** · Desarrollador: SyncroApp, `syncroapp.dev@gmail.com`
+Estado: **beta 0.9.0** · PC con interfaz nativa Slint (la versión Tauri de `desktop/` queda como referencia y ya no se publica) · Parte del portafolio de **SyncroApp** · Desarrollador: SyncroApp, `syncroapp.dev@gmail.com`
 (nombre anterior del proyecto: Umbral) · Seguridad: [docs/AUDITORIA_SEGURIDAD.md](docs/AUDITORIA_SEGURIDAD.md)
 
 Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
@@ -132,7 +132,7 @@ Android (requiere JDK 17 y el Android SDK; no hace falta Android Studio):
 cd android
 .\gradlew.bat assembleRelease    # app/build/outputs/apk/release/app-release.apk (no depurable, firmado con tu clave: ver docs/INSTALACION.md)
 adb install -r app\build\outputs\apk\release\app-release.apk
-# Solo para desarrollo: .\gradlew.bat assembleDebug (depurable; se instala junto a la de producción como app.syncroapp.umbral.debug)
+# Solo para desarrollo: .\gradlew.bat assembleDebug (depurable; se instala junto a la de producción como dev.syncroapp.syncroumbral.debug)
 ```
 
 Notas para quien pruebe:

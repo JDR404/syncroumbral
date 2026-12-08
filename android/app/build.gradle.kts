@@ -10,11 +10,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.syncroapp.umbral"
+        // Identificador en Android y en Google Play (permanente una vez publicada). El `namespace` del código no cambia.
+        applicationId = "dev.syncroapp.syncroumbral"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.8.6"
+        versionCode = 23
+        versionName = "0.9.0"
     }
 
     // La clave de firma NO está en el repositorio: cada quien genera la suya (ver docs/INSTALACION.md) y la describe en
@@ -59,5 +60,6 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // Lector de QR dentro de la propia app (Apache-2.0): sin servicios de Google ni telemetría.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }
