@@ -858,7 +858,7 @@ impl Ctx {
             });
             return;
         }
-        // Mismas medidas que NotifSize en notif.slint: con ellas se recorta la ventana alrededor de cada tarjeta.
+        // Mismas medidas que NotifSize en notif.slint: la ventana mide justo lo que sus tarjetas, separadas por 2 px.
         let cards: Vec<f32> = items
             .iter()
             .map(|n| {
@@ -868,7 +868,7 @@ impl Ctx {
                     + if n.code.is_empty() { 0.0 } else { 42.0 }
             })
             .collect();
-        let height = cards.iter().fold(8.0f32, |total, h| total + h + 8.0);
+        let height = cards.iter().sum::<f32>() + 2.0 * (cards.len() - 1) as f32;
         let has_call = items.iter().any(|n| n.call);
         let me = self.clone();
         TOAST.with(|t| {
@@ -901,18 +901,17 @@ impl Ctx {
                 w.window().with_winit_window(|ww| ww.set_skip_taskbar(true));
                 place_bottom_right(w, 400.0, height);
             }
-            shape_toast(w, &cards);
+            round_toast(w);
         });
         // La ventana real se crea en la siguiente vuelta del bucle de eventos y solo entonces se conoce la escala de la pantalla
         // (125 %, 150 %...). Sin recolocar, el primer aviso quedaba cortado por la derecha y por abajo en pantallas escaladas.
-        for ms in [30u64, 150, 500, 1500, 4000] {
-            let cards = cards.clone();
+        for ms in [30u64, 150, 500] {
             slint::Timer::single_shot(Duration::from_millis(ms), move || {
                 TOAST.with(|t| {
                     if let Some(w) = t.borrow().as_ref() {
                         let h = w.window().size().to_logical(w.window().scale_factor()).height;
                         place_bottom_right(w, 400.0, if h > 0.0 { h } else { height });
-                        shape_toast(w, &cards);
+                        round_toast(w);
                     }
                 });
             });
@@ -1338,59 +1337,18 @@ fn update_notice(ver: &str) -> Value {
     })
 }
 
-/// Recorta la ventana emergente a la forma de sus tarjetas: sin esto, Windows muestra un rectángulo oscuro detrás de las
-/// esquinas redondeadas y entre un aviso y otro.
+/// Esquinas redondeadas con el redondeo propio de Windows 11 (en Windows 10 quedan rectas). No recortar la ventana con
+/// `SetWindowRgn`: con una región, Windows deja de componer el marco y dibuja la barra de título clásica sobre el aviso
+/// (fallo de las versiones 0.8.1 a 0.8.5).
 #[cfg(windows)]
-fn shape_toast(w: &ToastWindow, cards: &[f32]) {
-    use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+fn round_toast(w: &ToastWindow) {
+    use slint::winit_030::winit::platform::windows::{CornerPreference, WindowExtWindows};
     use slint::winit_030::WinitWindowAccessor;
-    use windows_sys::Win32::Foundation::{POINT, RECT};
-    use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, GetWindowRect, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SWP_NOZORDER, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
-    };
-    w.window().with_winit_window(|ww| {
-        let Ok(handle) = ww.window_handle() else { return };
-        let RawWindowHandle::Win32(handle) = handle.as_raw() else { return };
-        let hwnd = handle.hwnd.get() as windows_sys::Win32::Foundation::HWND;
-        let scale = ww.scale_factor() as f32;
-        let px = |v: f32| (v * scale).round() as i32;
-        unsafe {
-            // La ventana de avisos conserva por dentro el estilo «con barra de título» y solo se oculta su zona no cliente; al
-            // recortarla con una región, Windows puede volver a dibujar esa barra (con minimizar y cerrar). Se le quita el estilo.
-            let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-            let plain = (style & !((WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME) as isize)) | WS_POPUP as isize;
-            if plain != style {
-                SetWindowLongPtrW(hwnd, GWL_STYLE, plain);
-                SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-            }
-            // Sin título: aun sin barra, Windows puede dibujar su texto sobre el aviso.
-            SetWindowTextW(hwnd, [0u16].as_ptr());
-            // La región se mide desde la esquina de la ventana, que puede no coincidir con la del área dibujada.
-            let mut origin = POINT { x: 0, y: 0 };
-            let mut frame = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-            ClientToScreen(hwnd, &mut origin);
-            GetWindowRect(hwnd, &mut frame);
-            let (dx, dy) = (origin.x - frame.left, origin.y - frame.top);
-            let region = CreateRectRgn(0, 0, 0, 0);
-            let mut top = 8.0f32;
-            for h in cards {
-                let card = CreateRoundRectRgn(dx + px(8.0), dy + px(top), dx + px(392.0) + 1, dy + px(top + h) + 1, px(32.0), px(32.0));
-                CombineRgn(region, region, card, RGN_OR);
-                DeleteObject(card);
-                top += h + 8.0;
-            }
-            // Si Windows acepta la región, pasa a ser suya.
-            if SetWindowRgn(hwnd, region, 1) == 0 {
-                DeleteObject(region);
-            }
-        }
-    });
+    w.window().with_winit_window(|ww| ww.set_corner_preference(CornerPreference::Round));
 }
 
 #[cfg(not(windows))]
-fn shape_toast(_: &ToastWindow, _: &[f32]) {}
+fn round_toast(_: &ToastWindow) {}
 
 #[cfg(windows)]
 fn place_bottom_right(w: &ToastWindow, width: f32, height: f32) {
