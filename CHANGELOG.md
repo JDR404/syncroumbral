@@ -6,6 +6,7 @@
 
 ### Qué ha cambiado
 - Arreglado de raíz: la barra de título que salía sobre los avisos emergentes desde la 0.8.1. La causaba la forma en que se redondeaban las esquinas; las 0.8.4 y 0.8.5 no la quitaban del todo.
+- Seguridad: se actualiza la librería que lee los mensajes entre el móvil y el PC (`serde_json`), que tenía dos fallos publicados.
 - Los avisos usan ahora el redondeo de Windows 11, sin margen oscuro alrededor. En Windows 10 las esquinas quedan rectas.
 
 ### Detalles técnicos
