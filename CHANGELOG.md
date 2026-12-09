@@ -6,6 +6,7 @@
 
 ### Qué ha cambiado
 - **Móvil: hay que desinstalar la versión anterior.** La app cambia de identificador (para Google Play) y Android la trata como otra: instala la nueva, vuelve a vincular con el QR y da los permisos otra vez. El PC conserva todo.
+- Si la app anterior sigue instalada, la nueva lo avisa al abrirse, explica los pasos y lleva a desinstalarla.
 - El código QR ahora lo lee la propia app, sin el lector de Google. La primera vez pide permiso de cámara; las imágenes no se guardan ni salen del móvil.
 
 ### Detalles técnicos
