@@ -2,10 +2,12 @@
 
 ## Sin publicar
 
-## Sin publicar
+## 0.9.1 — 2026-12-08
 
 ### Qué ha cambiado
 - En el móvil, cada permiso concedido tiene un botón «Quitar» que abre la pantalla de Android donde se retira.
+- Antes de quitar un permiso se explica qué deja de funcionar, en el PC y en el móvil.
+- Al pasar a modo básico, el móvil recuerda apagar la depuración. El texto del modo avanzado ya no promete desinstalar apps.
 - Al apagar el modo completo o salir del programa se cierran las ventanas de apps del móvil abiertas en el PC.
 - El asistente del modo completo explica cómo retirar el permiso de depuración desde el móvil.
 
