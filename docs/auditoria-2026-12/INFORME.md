@@ -10,7 +10,7 @@ autenticándose con una clave del Keystore. Sin servidores del autor. Modo compl
 ## Hallazgos
 | Id | Sev. | Hallazgo | Estado |
 |---|---|---|---|
-| A-01 | P1 | La política de privacidad decía que la única conexión a internet del PC era GitHub; también descarga `adb` (dl.google.com), `scrcpy` e iconos de las webs | Corregido en rama `umbral-privacidad` de syncroapp; **sin publicar** |
+| A-01 | P1 | La política de privacidad decía que la única conexión a internet del PC era GitHub; también descarga `adb` (dl.google.com), `scrcpy` e iconos de las webs | Publicado el 2026-12-08 (syncroapp#332) |
 | A-02 | P1 | Las ventanas de apps del móvil (control por scrcpy) seguían abiertas al apagar el modo completo o salir | Corregido; prueba automática. Falta verlo con un móvil real |
 | A-03 | P3 | El registro de Android anotaba IP y huella del PC | Corregido |
 | A-04 | P3 | `allowBackup=false` no cubre la copia entre teléfonos de Android 12+ | Corregido (`dataExtractionRules`) |
@@ -44,6 +44,5 @@ Captura de tráfico en vivo, MobSF/JADX, métricas de rendimiento y batería, ma
 accesibilidad, transferencias en casos límite, SBOM. El rechazo de permisos no se probó en dispositivo.
 
 ## Bloquea las pruebas cerradas
-1. Probar el escaneo del QR de la 0.9.0 en un móvil real y publicarla.
-2. Publicar la política de privacidad corregida (revisión del responsable).
-3. Grabar el video, completar declaraciones y reunir 12 testers.
+1. Fusionar esta rama y probarla en un móvil real (la 0.9.0 ya está publicada).
+2. Grabar el video, completar declaraciones y reunir 12 testers.
