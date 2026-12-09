@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 0.9.2 — 2026-12-09
+
 ### Qué ha cambiado
 - En «Aplicaciones», si falta el modo completo o la depuración, un botón lleva a la guía paso a paso en «Móviles y ajustes». Los avisos del modo completo ahora dicen que al apagarlo se cierran las apps del móvil abiertas en el PC.
 
