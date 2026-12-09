@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     ) {
         lateinit var pill: TextView
         lateinit var button: Button
+        lateinit var revoke: Button
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -555,7 +556,27 @@ class MainActivity : Activity() {
         r.button = pill("Permitir") { endWizard(); disclose(r, null, null) }
         box.addView(r.button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = dp(8) })
+        // Concedido: Android no deja que una app se quite permisos sola; se lleva a la pantalla donde se quita.
+        r.revoke = pill("Quitar", filled = false, color = MUTED) { openRevoke(r) }
+        r.revoke.contentDescription = "Quitar el permiso: ${r.title}"
+        box.addView(r.revoke, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(8) })
         return box
+    }
+
+    private fun openRevoke(r: PermRow) {
+        endWizard()
+        when {
+            r.title == AUTOSTART -> openAutostart()
+            r.disclosure == Disclosures.FILES && Build.VERSION.SDK_INT >= 30 -> askFileAccess()
+            r.disclosure == Disclosures.NOTIFICATIONS -> askNotifAccess()
+            r.disclosure == Disclosures.OVERLAY -> askOverlay()
+            else -> {
+                toast(if (r.disclosure == Disclosures.BATTERY) "Entra en «Uso de batería de la app» para cambiarlo."
+                    else "Entra en «Permisos» para quitarlo.")
+                openAppSettings()
+            }
+        }
     }
 
     // ----------------------------------------------------------------- Ajustes
@@ -826,9 +847,10 @@ class MainActivity : Activity() {
             r.pill.setTextColor(if (ok) OK else BAD)
             r.pill.background = shape(if (ok) OK_BG else BAD_BG, 14)
             r.button.visibility = if (ok) View.GONE else View.VISIBLE
+            r.revoke.visibility = if (ok) View.VISIBLE else View.GONE
         }
         val missing = rows.size - done
-        permSummary.text = if (missing == 0) "Todos los permisos concedidos." else "$done de ${rows.size} concedidos. Pulsa \"Permitir\" en los que faltan."
+        permSummary.text = if (missing == 0) "Todos los permisos concedidos. Puedes quitar cualquiera con «Quitar»." else "$done de ${rows.size} concedidos. Pulsa \"Permitir\" en los que faltan."
         permSummary.setTextColor(if (missing == 0) OK else MUTED)
         wizardButton.visibility = if (missing == 0) View.GONE else View.VISIBLE
         navButtons[1].text = if (missing == 0) "Permisos" else "Permisos ($missing)"

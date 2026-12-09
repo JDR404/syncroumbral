@@ -5,6 +5,7 @@
 ## Sin publicar
 
 ### Qué ha cambiado
+- En el móvil, cada permiso concedido tiene un botón «Quitar» que abre la pantalla de Android donde se retira.
 - Al apagar el modo completo o salir del programa se cierran las ventanas de apps del móvil abiertas en el PC.
 - El asistente del modo completo explica cómo retirar el permiso de depuración desde el móvil.
 
