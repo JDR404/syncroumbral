@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+## 0.9.0 — 2026-12-08
+
+### Qué ha cambiado
+- **Móvil: hay que desinstalar la versión anterior.** La app cambia de identificador (para Google Play) y Android la trata como otra: instala la nueva, vuelve a vincular con el QR y da los permisos otra vez. El PC conserva todo.
+- Si la app anterior sigue instalada, la nueva lo avisa al abrirse, explica los pasos y lleva a desinstalarla.
+- El código QR ahora lo lee la propia app, sin el lector de Google. La primera vez pide permiso de cámara; las imágenes no se guardan ni salen del móvil.
+
+### Detalles técnicos
+- `applicationId` = `dev.syncroapp.syncroumbral` (el `namespace` del código no cambia). `play-services-code-scanner` sustituido por `zxing-android-embedded` 4.3.0. El programa del PC no cambia salvo el número de versión.
+
 ## 0.8.6 — 2026-12-07
 
 ### Qué ha cambiado

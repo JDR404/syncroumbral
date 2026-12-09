@@ -61,6 +61,10 @@ distinta de la del APK de GitHub: quien tenga una debe desinstalarla para pasar 
 > 2 seconds (the PC app locks when it stops) and delivers notifications, calls and file requests. Deferring or stopping it locks the PC app and
 > disconnects the sync. The user starts it by pairing with a QR code and sees a persistent notification; unpairing stops it.
 
+**Camera** (`CAMERA`).
+
+> Used only to scan the pairing QR code shown by the user's PC. Frames are processed on the device and never stored or sent. Pasting the code is available as an alternative.
+
 **Notification access.**
 
 > Core feature: show the phone's notifications on the paired PC and let the user reply to or dismiss them. Content goes only to the user's PC.
@@ -74,8 +78,7 @@ distinta de la del APK de GitHub: quien tenga una debe desinstalarla para pasar 
 
 - Los datos que van del móvil al PC del usuario viajan cifrados (TLS con certificado fijado) y solo los leen esos dos equipos; no hay intermediario
   ni servidor. Según la definición de Google, lo cifrado de extremo a extremo no se declara como «recogido».
-- **Excepción a revisar:** `play-services-code-scanner` (ML Kit) es un componente de Google que puede enviar datos de diagnóstico y uso. Declarar lo
-  que indique la guía de «data disclosure» de ML Kit vigente, o sustituir el lector por uno sin telemetría antes de enviar.
+- El QR se lee dentro de la app (ZXing, desde la 0.9.0): las imágenes de la cámara no se guardan ni salen del móvil, y no hay componentes con telemetría de Google.
 - Cifrado en tránsito: sí. Borrado: desinstalar la app o desvincular. Cuentas: no hay.
 - Política de privacidad: https://www.syncroapp.dev/syncroumbral/privacidad
 

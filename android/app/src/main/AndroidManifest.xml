@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -30,9 +31,14 @@
 
     <!-- La telefonía es opcional: la app también sirve en tabletas sin línea (Play no las excluye). -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <!-- Cámara solo para leer el QR de vinculación; hay alternativa pegando el código. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Lista de apps para el PC: las que tienen icono en el lanzador (evita pedir QUERY_ALL_PACKAGES). -->
     <queries>
+        <!-- La app con el identificador anterior a la 0.9.0, para avisar de que hay que quitarla. -->
+        <package android:name="app.syncroapp.umbral" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -115,5 +121,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- El lector viene en horizontal: se deja girar con el móvil. -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="fullSensor"
+            tools:replace="android:screenOrientation" />
     </application>
 </manifest>

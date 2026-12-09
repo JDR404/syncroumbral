@@ -29,15 +29,16 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
 
 /**
  * Aplicación de gestión de SyncroUmbral en el móvil, separada en cuatro secciones:
  * Inicio (estado y acciones rápidas), Permisos, Ajustes (modo, conexión, vinculación, pruebas) e Información.
  */
+/** Identificador de la app antes de la 0.9.0. */
+private const val OLD_PACKAGE = "app.syncroapp.umbral"
+
 class MainActivity : Activity() {
     private companion object {
         const val BG = 0xFF0E1415.toInt()
@@ -161,6 +162,7 @@ class MainActivity : Activity() {
         store = Store(this)
         KeyManager.ensureKey()
         buildRows()
+        if (savedInstanceState == null) warnOldApp()
 
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
 
@@ -414,6 +416,25 @@ class MainActivity : Activity() {
     // ------------------------------------------------- Consentimiento y asistente de permisos
 
     /** Aviso general de datos: sin aceptarlo no se vincula ningún PC ni se pide ningún permiso. */
+    /**
+     * Hasta la 0.8.x la app tenía otro identificador: Android las trata como dos apps distintas y la nueva no puede leer la
+     * vinculación de la anterior. Si sigue instalada, se explica y se lleva a su ficha para desinstalarla.
+     */
+    private fun warnOldApp() {
+        if (packageName == OLD_PACKAGE || runCatching { packageManager.getPackageInfo(OLD_PACKAGE, 0) }.isFailure) return
+        dialog(
+            "Tienes la versión anterior instalada",
+            "Esta SyncroUmbral cambió de identificador y Android la trata como una app nueva: la vinculación y los permisos " +
+                "no pasan solos.\n\n1. Desinstala la anterior (si no, las dos intentarán conectarse).\n" +
+                "2. Vuelve a escanear el QR del PC.\n3. Da los permisos otra vez.\n\nTu PC y tus archivos no se tocan."
+        )
+            .setPositiveButton("Ver la anterior") { _, _ ->
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$OLD_PACKAGE")))
+            }
+            .setNegativeButton("Más tarde", null)
+            .show()
+    }
+
     private fun withConsent(then: () -> Unit) {
         if (store.consent) {
             then()
@@ -690,6 +711,10 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        IntentIntegrator.parseActivityResult(requestCode, resultCode, data)?.let { scanned ->
+            scanned.contents?.let { pair(it) } // sin contenido: se cerró el lector sin leer nada
+            return
+        }
         if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null) return
         val uris = ArrayList<Uri>()
         data.data?.let { uris += it }
@@ -857,10 +882,13 @@ class MainActivity : Activity() {
     }
 
     private fun scan() {
-        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(this, options).startScan()
-            .addOnSuccessListener { pair(it.rawValue.orEmpty()) }
-            .addOnFailureListener { toast("No se pudo escanear: ${it.message}") }
+        // La cámara se lee dentro de la app; la pantalla del lector pide el permiso la primera vez.
+        IntentIntegrator(this)
+            .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+            .setPrompt("Apunta al código QR de SyncroUmbral en tu PC")
+            .setBeepEnabled(false)
+            .setOrientationLocked(false)
+            .initiateScan()
     }
 
     /**
