@@ -800,6 +800,16 @@ export component AppWindow inherits Window {
                     }
                     if !root.advanced: Text { text: "Abrir apps del móvil en el PC necesita el modo completo: actívalo en Móviles y ajustes."; color: Theme.muted; wrap: word-wrap; }
                     if root.apps-message != "": Text { text: root.apps-message; color: Theme.muted; wrap: word-wrap; }
+                    // Sin modo completo o sin acceso por adb, el mensaje solo no basta: lleva a la guía paso a paso.
+                    if root.apps-message != "" || !root.advanced: HorizontalLayout {
+                        alignment: start;
+                        Pill {
+                            icon-d: Icons.settings;
+                            label: root.advanced ? "Cómo activar la depuración" : "Activar el modo completo";
+                            kind: 1;
+                            clicked => { root.page = 6; root.page-changed(6); }
+                        }
+                    }
                     Rectangle {
                         vertical-stretch: 1;
                         background: Theme.surface;
@@ -943,7 +953,7 @@ export component AppWindow inherits Window {
                                 if root.autostart-problem: Pill { icon-d: Icons.settings; label: "Abrir Inicio de Windows"; kind: 1; clicked => { root.open-startup-settings(); } }
                             }
                             SwitchRow { label: "Silenciar el resto de sonidos en llamadas"; hint: "Mientras suena una llamada baja el volumen de las demás apps. No toca FxSound ni Voicemeeter."; checked <=> root.mute-on-call; toggled(v) => { root.toggled-mute(v); } }
-                            SwitchRow { label: "Modo completo"; hint: "Permite abrir apps del móvil en el PC (usa adb y scrcpy). Pide activar la depuración en el móvil."; checked <=> root.advanced; toggled(v) => { root.toggled-advanced(v); } }
+                            SwitchRow { label: "Modo completo"; hint: "Permite abrir apps del móvil en el PC (usa adb y scrcpy). Pide activar la depuración en el móvil. Al apagarlo se cierran las apps del móvil que estén abiertas en el PC."; checked <=> root.advanced; toggled(v) => { root.toggled-advanced(v); } }
                         }
                         Card {
                             row: root.wide ? 0 : 2; col: root.wide ? 1 : 0;

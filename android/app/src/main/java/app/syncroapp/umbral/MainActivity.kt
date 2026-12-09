@@ -671,7 +671,7 @@ class MainActivity : Activity() {
         if (!advanced && store.advanced) {
             dialog(
                 "Modo básico",
-                "El PC deja de abrir apps del móvil; lo demás sigue funcionando.\n\nSi activaste la depuración USB o " +
+                "Las apps del móvil que estén abiertas en el PC se cerrarán y ya no podrá abrir otras; lo demás sigue funcionando.\n\nSi activaste la depuración USB o " +
                     "inalámbrica para el modo avanzado, apágala: es la que permite controlar el teléfono desde el PC."
             )
                 .setPositiveButton("Ver depuración") { _, _ -> openDeveloperOptions() }
