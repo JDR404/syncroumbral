@@ -154,12 +154,13 @@ pub fn close_one(windows: &Windows, pkg: &str) {
 
 /// Cierra todas las ventanas. Primero con un cierre normal (para que el móvil libere la pantalla virtual);
 /// si alguna no responde en 3 s se fuerza y se limpia el servidor que quedó en el móvil.
-pub fn close_all(windows: &Windows) {
+/// Devuelve el hilo que las cierra, para que quien salga del programa pueda esperarlo.
+pub fn close_all(windows: &Windows) -> Option<std::thread::JoinHandle<()>> {
     let children: Vec<Child> = windows.lock().unwrap().drain().map(|(_, c)| c).collect();
     if children.is_empty() {
-        return;
+        return None;
     }
-    std::thread::spawn(move || {
+    Some(std::thread::spawn(move || {
         let mut forced = false;
         for mut c in children {
             let _ = quiet(Command::new("taskkill").args(["/PID", &c.id().to_string()])).status();
@@ -180,5 +181,22 @@ pub fn close_all(windows: &Windows) {
         if forced {
             crate::adb::cleanup_scrcpy_server();
         }
-    });
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_all_ends_every_window_and_can_be_awaited() {
+        let windows: Windows = Default::default();
+        assert!(close_all(&windows).is_none());
+        let child = quiet(Command::new("ping").args(["-n", "60", "127.0.0.1"])).stdout(std::process::Stdio::null()).spawn().unwrap();
+        windows.lock().unwrap().insert("com.ejemplo".into(), child);
+        let started = Instant::now();
+        close_all(&windows).expect("había una ventana").join().unwrap();
+        assert!(windows.lock().unwrap().is_empty());
+        assert!(started.elapsed() < Duration::from_secs(20));
+    }
 }

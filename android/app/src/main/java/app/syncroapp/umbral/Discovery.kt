@@ -31,17 +31,15 @@ object Discovery {
 
             @Suppress("DEPRECATION")
             override fun onServiceFound(info: NsdServiceInfo) {
-                Log.i(TAG, "encontrado: ${info.serviceName} tipo=${info.serviceType}")
                 if (!resolving.tryAcquire(1, TimeUnit.SECONDS)) return
                 nsd.resolveService(info, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(i: NsdServiceInfo, code: Int) {
-                        Log.i(TAG, "no se pudo resolver ${i.serviceName}: código $code")
+                        Log.i(TAG, "no se pudo resolver el PC: código $code")
                         resolving.release()
                     }
                     override fun onServiceResolved(i: NsdServiceInfo) {
                         val fp = i.attributes["fp"]?.toString(Charsets.UTF_8)?.lowercase()
                         val ip = i.host?.hostAddress
-                        Log.i(TAG, "resuelto ${i.serviceName}: ip=$ip fp=$fp esperado=$wanted")
                         // Solo IPv4 de la red (no bucle local ni enlace local) y solo el PC cuya huella coincide.
                         if (fp == wanted && ip != null && !ip.contains(':') && !ip.startsWith("127.") && !ip.startsWith("169.254.")) {
                             found.add(ip)

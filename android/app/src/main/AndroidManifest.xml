@@ -47,6 +47,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_rules"
         android:requestLegacyExternalStorage="true"
         android:label="SyncroUmbral"
         android:icon="@mipmap/ic_launcher"

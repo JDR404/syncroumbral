@@ -1008,7 +1008,7 @@ export component AppWindow inherits Window {
                                 Pill { icon-d: Icons.refresh; label: "Comprobar conexión"; kind: 1; clicked => { root.adb-check(); } }
                             }
                             if root.adb-message != "": Text { text: root.adb-message; color: Theme.primary; wrap: word-wrap; }
-                            Text { text: "La depuración da a este PC control total del móvil y algunas apps de bancos no abren con ella: apágala cuando no la uses. Android la apaga al reiniciar o cambiar de red."; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "La depuración da a este PC control total del móvil y algunas apps de bancos no abren con ella: apágala cuando no la uses. Android la apaga al reiniciar o cambiar de red. Para retirar el permiso: en el móvil, Opciones de desarrollador → «Revocar autorizaciones de depuración»."; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
                         }
                         Card {
                             row: root.wide ? 3 : 7; col: root.wide ? 1 : 0;

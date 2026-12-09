@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     ) {
         lateinit var pill: TextView
         lateinit var button: Button
+        lateinit var revoke: Button
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -555,7 +556,58 @@ class MainActivity : Activity() {
         r.button = pill("Permitir") { endWizard(); disclose(r, null, null) }
         box.addView(r.button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = dp(8) })
+        // Concedido: Android no deja que una app se quite permisos sola; se lleva a la pantalla donde se quita.
+        r.revoke = pill("Quitar", filled = false, color = MUTED) { confirmRevoke(r) }
+        r.revoke.contentDescription = "Quitar el permiso: ${r.title}"
+        box.addView(r.revoke, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(8) })
         return box
+    }
+
+    /** Antes de llevar a Android, se dice qué deja de funcionar y dónde. */
+    private fun confirmRevoke(r: PermRow) {
+        endWizard()
+        dialog("¿Quitar «${r.title}»?", revokeEffect(r))
+            .setPositiveButton("Continuar") { _, _ -> openRevoke(r) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun revokeEffect(r: PermRow): String = when {
+        r.title == AUTOSTART -> "MUY IMPORTANTE en este teléfono.\n\nMóvil: el sistema puede cerrar SyncroUmbral y no volver a abrirla.\n" +
+            "PC: se pierde la conexión y el PC puede bloquearse."
+        r.disclosure == Disclosures.BATTERY -> "MUY IMPORTANTE.\n\nMóvil: Android puede cortar la conexión con la pantalla apagada.\n" +
+            "PC: puede bloquearse y desbloquearse solo, y dejar de recibir todo."
+        r.disclosure == Disclosures.NOTIFICATIONS -> "IMPORTANTE.\n\nPC: dejan de llegar las notificaciones del móvil, no se pueden " +
+            "responder y no se avisa de las llamadas.\nMóvil: sigue funcionando igual."
+        r.disclosure == Disclosures.FILES -> "IMPORTANTE.\n\nPC: no podrá ver, copiar ni enviar archivos del móvil.\n" +
+            "Móvil: tus archivos no se tocan."
+        r.disclosure == Disclosures.APP_NOTICES -> "Móvil: dejas de ver el aviso de que SyncroUmbral está conectado y los avisos de la app.\n" +
+            "PC: sigue funcionando."
+        r.disclosure == Disclosures.ANSWER_CALLS -> "Opcional.\n\nPC: no podrá contestar ni colgar llamadas normales.\n" +
+            "Móvil: las llamadas siguen igual."
+        r.disclosure == Disclosures.CONTACTS -> "Opcional.\n\nPC: no verá tus contactos ni los nombres en los SMS.\n" +
+            "Móvil: tus contactos no se tocan."
+        r.disclosure == Disclosures.CALLS -> "Opcional.\n\nPC: no podrá marcar ni ver el historial de llamadas.\n" +
+            "Móvil: sigue funcionando igual."
+        r.disclosure == Disclosures.SMS -> "Opcional.\n\nPC: no podrá leer ni enviar SMS.\nMóvil: tus mensajes no se tocan."
+        r.disclosure == Disclosures.OVERLAY -> "Opcional.\n\nPC: no podrá contestar llamadas de WhatsApp y similares.\n" +
+            "Móvil: sigue funcionando igual."
+        else -> "Dejará de funcionar lo que usa este permiso."
+    }
+
+    private fun openRevoke(r: PermRow) {
+        when {
+            r.title == AUTOSTART -> openAutostart()
+            r.disclosure == Disclosures.FILES && Build.VERSION.SDK_INT >= 30 -> askFileAccess()
+            r.disclosure == Disclosures.NOTIFICATIONS -> askNotifAccess()
+            r.disclosure == Disclosures.OVERLAY -> askOverlay()
+            else -> {
+                toast(if (r.disclosure == Disclosures.BATTERY) "Entra en «Uso de batería de la app» para cambiarlo."
+                    else "Entra en «Permisos» para quitarlo.")
+                openAppSettings()
+            }
+        }
     }
 
     // ----------------------------------------------------------------- Ajustes
@@ -615,6 +667,17 @@ class MainActivity : Activity() {
     }
 
     private fun chooseMode(advanced: Boolean) {
+        // El modo no quita permisos; lo que da control del teléfono es la depuración, que solo se apaga en Android.
+        if (!advanced && store.advanced) {
+            dialog(
+                "Modo básico",
+                "El PC deja de abrir apps del móvil; lo demás sigue funcionando.\n\nSi activaste la depuración USB o " +
+                    "inalámbrica para el modo avanzado, apágala: es la que permite controlar el teléfono desde el PC."
+            )
+                .setPositiveButton("Ver depuración") { _, _ -> openDeveloperOptions() }
+                .setNegativeButton("Entendido", null)
+                .show()
+        }
         store.advanced = advanced
         // Si hay conexión, el PC lo recibe al momento; si no, lo recibe al conectar.
         Link.send(JSONObject().put("t", "mode").put("advanced", advanced))
@@ -826,9 +889,10 @@ class MainActivity : Activity() {
             r.pill.setTextColor(if (ok) OK else BAD)
             r.pill.background = shape(if (ok) OK_BG else BAD_BG, 14)
             r.button.visibility = if (ok) View.GONE else View.VISIBLE
+            r.revoke.visibility = if (ok) View.VISIBLE else View.GONE
         }
         val missing = rows.size - done
-        permSummary.text = if (missing == 0) "Todos los permisos concedidos." else "$done de ${rows.size} concedidos. Pulsa \"Permitir\" en los que faltan."
+        permSummary.text = if (missing == 0) "Todos los permisos concedidos. Puedes quitar cualquiera con «Quitar»." else "$done de ${rows.size} concedidos. Pulsa \"Permitir\" en los que faltan."
         permSummary.setTextColor(if (missing == 0) OK else MUTED)
         wizardButton.visibility = if (missing == 0) View.GONE else View.VISIBLE
         navButtons[1].text = if (missing == 0) "Permisos" else "Permisos ($missing)"
@@ -839,7 +903,7 @@ class MainActivity : Activity() {
         styleSeg(modeBasic, !store.advanced)
         styleSeg(modeAdvanced, store.advanced)
         modeText.text = if (store.advanced)
-            "Avanzado: además abre apps del móvil en el PC y permite detenerlas o desinstalarlas (necesita depuración inalámbrica)."
+            "Avanzado: además abre apps del móvil en el PC y permite detenerlas (necesita depuración USB o inalámbrica)."
         else "Básico: todo funciona sin depuración. Las acciones con adb en el PC están apagadas."
 
         // Se avisa solo si lleva unos segundos caído (al abrir la app tarda un instante en conectarse).

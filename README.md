@@ -6,7 +6,7 @@
 > está abierta. Si se va, la aplicación se bloquea y oculta todo lo que había en pantalla. Sin móvil, solo se abre con una clave de respaldo.
 > Además trae al PC tus notificaciones, tus archivos y tus apps.
 
-Estado: **beta 0.9.0** · PC con interfaz nativa Slint (la versión Tauri de `desktop/` queda como referencia y ya no se publica) · Parte del portafolio de **SyncroApp** · Desarrollador: SyncroApp, `syncroapp.dev@gmail.com`
+Estado: **beta 0.9.1** · PC con interfaz nativa Slint (la versión Tauri de `desktop/` queda como referencia y ya no se publica) · Parte del portafolio de **SyncroApp** · Desarrollador: SyncroApp, `syncroapp.dev@gmail.com`
 (nombre anterior del proyecto: Umbral) · Seguridad: [docs/AUDITORIA_SEGURIDAD.md](docs/AUDITORIA_SEGURIDAD.md)
 
 Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
@@ -48,7 +48,7 @@ Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
   propia ventana de Edge (o de Chrome o Brave si no hay Edge), aislada y con la sesión guardada en el PC; se cierra al bloquear.
 - **Llamadas.** Aviso con sonido en el PC y botones Contestar y Rechazar (llamadas normales y de WhatsApp). Opcionalmente silencia el
   resto de sonidos del PC mientras suena. El audio de la conversación sigue en el móvil.
-- **Aplicaciones.** Mosaico con los iconos reales de las apps, búsqueda y acciones; abrir, detener, ajustes, extraer APK, borrar datos y desinstalar (por adb).
+- **Aplicaciones.** Mosaico con los iconos reales de las apps, búsqueda y acciones; abrir en el PC, detener y abrir sus ajustes (por adb).
 - **Portabilidad.** SyncroUmbral descarga por sí mismo `adb` (Google) y `scrcpy` (GitHub) en versiones fijas, con su SHA-256 incrustado y verificado.
 - **Dos modos.** *Básico* (sin depuración: bloqueo, archivos, notificaciones, compartir, mensajería web) y *completo* (con depuración:
   además abrir y gestionar apps del móvil). Ver [docs/INSTALACION.md](docs/INSTALACION.md).
