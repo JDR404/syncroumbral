@@ -591,6 +591,10 @@ impl Core {
 
     pub fn set_advanced(&self, on: bool) {
         self.advanced.store(on, Ordering::SeqCst);
+        // Sin modo completo no queda ninguna ventana controlando el móvil.
+        if !on {
+            crate::appwin::close_all(&self.app_windows);
+        }
         self.save_settings();
     }
 

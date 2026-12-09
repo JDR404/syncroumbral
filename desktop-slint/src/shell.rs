@@ -428,6 +428,10 @@ pub fn run() {
     let _ = slint::run_event_loop_until_quit();
     startlog("cierre normal");
     ctx.edge_close_all();
+    // Salir no deja abiertas las ventanas que controlan el móvil.
+    if let Some(closing) = crate::appwin::close_all(&ctx.core.app_windows) {
+        let _ = closing.join();
+    }
 }
 
 fn icon() -> Option<tray_icon::Icon> {
