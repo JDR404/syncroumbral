@@ -1,0 +1,8 @@
+2026-12-16
+PC: cargo test --release -> 79 passed; 0 failed; 5 ignored
+    real_service_icons -> 1 passed; real_installer_declares_its_version (0.9.2 y 0.9.3) -> passed
+Android: testReleaseUnitTest -> 46 passed (FileOps 14, NotifPolicy 6, PrivacyAndPermissions 24, RateLimit 2); lintRelease 0 errores, 51 avisos
+AAB: bundletool validate OK; build-apks OK
+Vigilante: ejecutable real con --guard y «bye» -> sale con código 0 sin bloquear; 1,7 MB privados
+Emulador: no arranca (sin hipervisor; el intento por software terminó con código 139)
+Web: node --check OK; HTML y anclas OK; CI local al subir OK

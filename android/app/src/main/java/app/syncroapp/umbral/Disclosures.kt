@@ -27,7 +27,8 @@ object Disclosures {
     val NOTIFICATIONS =
         "SyncroUmbral lee las notificaciones de este móvil (app, título, texto y botones, incluidos mensajes y códigos) y " +
             "las transmite a su PC para mostrarlas y responderlas desde allí. Ocurre en segundo plano mientras el móvil " +
-            "está conectado a su PC.\n\n$DESTINATION"
+            "está conectado a su PC. En Ajustes, «Notificaciones que van al PC», puede excluir apps o enviar solo su nombre; " +
+            "los códigos de verificación que se reconozcan llegan ocultos.\n\n$DESTINATION"
 
     val APP_NOTICES =
         "SyncroUmbral muestra un aviso permanente que indica que está conectado a su PC, con botones para bloquear y " +

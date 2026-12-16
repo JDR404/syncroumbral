@@ -1,0 +1,13 @@
+# Checklist
+- [x] Release y AAB compilan y validan
+- [x] Target 36, sin código nativo
+- [x] Avisos de permisos y «Quitar»
+- [x] Política de privacidad publicada
+- [x] Icono, gráfico promocional, 2 capturas
+- [ ] Fusionar esta rama y publicar la versión siguiente
+- [ ] Instalar en un móvil el APK generado desde el AAB
+- [ ] Probar el recorrido del revisor en un PC limpio
+- [ ] Video (inicio, vinculación, permisos, SMS, llamadas, archivos, desvincular)
+- [ ] Crear la app (`dev.syncroapp.syncroumbral`) y Play App Signing
+- [ ] Declaraciones y ficha
+- [ ] Pruebas internas → cerradas (12 × 14 días)

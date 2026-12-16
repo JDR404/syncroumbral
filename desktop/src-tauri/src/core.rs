@@ -867,3 +867,21 @@ impl Core {
         self.inner.lock().unwrap().locked()
     }
 }
+
+#[cfg(test)]
+mod token_tests {
+    use super::*;
+
+    #[test]
+    fn an_expired_pairing_code_is_refused() {
+        let dir = std::env::temp_dir().join(format!("umbral-token-{}", rand::random::<u64>()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = Core::load(dir.clone(), "fp".into());
+        let tok = core.new_token();
+        core.inner.lock().unwrap().token.as_mut().unwrap().expires = Instant::now() - std::time::Duration::from_secs(1);
+        assert!(!core.take_token(&tok));
+        let fresh = core.new_token();
+        assert!(core.take_token(&fresh));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

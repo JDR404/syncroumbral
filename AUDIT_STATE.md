@@ -1,7 +1,6 @@
 # Estado de la auditoría
 
-- **Fase**: correcciones de la primera pasada hechas en la rama `auditoria-360` (sin fusionar). Informe: `docs/auditoria-2026-12/INFORME.md`.
-- **Punto de recuperación**: etiqueta `auditoria-base-2026-12-08`.
-- **Siguiente**: fusionar esta rama (0.9.0 y política de privacidad ya publicadas) → captura de tráfico y recorrido
-  de interfaz en dispositivo → plan de testers.
-- **Bloqueos**: dispositivo en mano del usuario; video y testers; decisión sobre SMS y registro de llamadas si Play rechaza.
+- **Fase** (2026-12-16): candidata 0.9.3 compilada en la rama `auditoria-play-store`, sin fusionar ni publicar.
+- **Retomar por**: `docs/auditoria-play-store/24_CONTINUIDAD_RC093.md`.
+- **Veredicto**: GO para pruebas internas.
+- **Siguiente**: pruebas en equipo real (`23_PRUEBAS_FISICAS.md`).

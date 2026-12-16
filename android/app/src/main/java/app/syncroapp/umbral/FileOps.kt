@@ -101,6 +101,7 @@ object FileOps {
 
     private fun write(ctx: Context, path: String, offset: Long, data: String, final: Boolean): JSONObject {
         val target = resolve(path)
+        require(!target.isDirectory) { "Ya hay una carpeta con ese nombre" }
         val part = File(target.path + PART)
         part.parentFile?.mkdirs()
         val bytes = Base64.decode(data, Base64.NO_WRAP)

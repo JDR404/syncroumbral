@@ -41,7 +41,7 @@ Las rutas de archivos son relativas al almacenamiento interno (`""` es la raíz)
 | `apps` | | `apps[{pkg,label,version,code,system,enabled,launchable,installed,updated,size}]` |
 | `icons` | `pkgs` (máx. 40) | `icons{pkg: png 48 px b64}` |
 
-| `notifs` | | `granted` (si el móvil dio acceso a notificaciones), `items[notificación]` |
+| `notifs` | (filtrado en el móvil según las preferencias del usuario; en «solo nombre» `key` es un resumen y no hay `actions`) | `granted` (si el móvil dio acceso a notificaciones), `items[notificación]` |
 | `notif_reply` | `key`, `index`, `text` | rellena el campo de respuesta (RemoteInput) de la acción y la pulsa |
 | `notif_action` | `key`, `index` | pulsa una acción sin texto |
 | `notif_dismiss` | `key` | descarta la notificación en el móvil |

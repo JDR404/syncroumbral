@@ -1,0 +1,45 @@
+App Bundle information
+------------
+Feature modules:
+	Feature module: base
+		File: dex/classes.dex
+		File: res/drawable-hdpi-v4/ic_stat_syncro.png
+		File: res/drawable-mdpi-v4/ic_stat_syncro.png
+		File: res/drawable-nodpi-v4/ic_launcher_foreground.png
+		File: res/drawable-nodpi-v4/ic_launcher_monochrome.png
+		File: res/drawable-nodpi-v4/ic_logo.png
+		File: res/drawable-xhdpi-v4/ic_stat_syncro.png
+		File: res/drawable-xxhdpi-v4/ic_stat_syncro.png
+		File: res/drawable-xxxhdpi-v4/ic_stat_syncro.png
+		File: res/drawable/dialog_bg.xml
+		File: res/layout/zxing_barcode_scanner.xml
+		File: res/layout/zxing_capture.xml
+		File: res/mipmap-anydpi-v26/ic_launcher.xml
+		File: res/mipmap-anydpi-v26/ic_launcher_round.xml
+		File: res/raw/zxing_beep.ogg
+		File: res/xml/data_rules.xml
+		File: root/DebugProbesKt.bin
+		File: root/META-INF/androidx.annotation_annotation-experimental.version
+		File: root/META-INF/androidx.arch.core_core-runtime.version
+		File: root/META-INF/androidx.core_core-ktx.version
+		File: root/META-INF/androidx.core_core.version
+		File: root/META-INF/androidx.interpolator_interpolator.version
+		File: root/META-INF/androidx.lifecycle_lifecycle-runtime.version
+		File: root/META-INF/androidx.profileinstaller_profileinstaller.version
+		File: root/META-INF/androidx.startup_startup-runtime.version
+		File: root/META-INF/androidx.tracing_tracing.version
+		File: root/META-INF/androidx.versionedparcelable_versionedparcelable.version
+		File: root/META-INF/com/android/build/gradle/app-metadata.properties
+		File: root/META-INF/kotlinx_coroutines_android.version
+		File: root/META-INF/kotlinx_coroutines_core.version
+		File: root/META-INF/version-control-info.textproto
+		File: root/kotlin-tooling-metadata.json
+		File: root/kotlin/annotation/annotation.kotlin_builtins
+		File: root/kotlin/collections/collections.kotlin_builtins
+		File: root/kotlin/coroutines/coroutines.kotlin_builtins
+		File: root/kotlin/internal/internal.kotlin_builtins
+		File: root/kotlin/kotlin.kotlin_builtins
+		File: root/kotlin/ranges/ranges.kotlin_builtins
+		File: root/kotlin/reflect/reflect.kotlin_builtins
+		File: root/okhttp3/internal/publicsuffix/NOTICE
+		File: root/okhttp3/internal/publicsuffix/publicsuffixes.gz
