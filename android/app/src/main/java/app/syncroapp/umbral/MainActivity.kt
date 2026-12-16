@@ -628,6 +628,14 @@ class MainActivity : Activity() {
         mode.addView(modeText)
         c.addView(mode)
 
+        // Privacidad de las notificaciones: se decide aquí, en el móvil.
+        val notif = card()
+        notif.addView(text("Notificaciones que van al PC", 17f, TEXT, true))
+        notif.addView(text("Elija qué apps se envían y con cuánto detalle. Lo excluido no sale del teléfono.", 12f, MUTED)
+            .apply { setPadding(0, dp(2), 0, dp(10)) })
+        notif.addView(pill("Elegir apps", filled = false) { startActivity(Intent(this, NotifPrivacyActivity::class.java)) })
+        c.addView(notif)
+
         // Conexión estable
         val keepCard = card()
         keepAliveSwitch = Switch(this).apply {

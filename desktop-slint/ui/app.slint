@@ -959,7 +959,7 @@ export component AppWindow inherits Window {
                             row: root.wide ? 0 : 2; col: root.wide ? 1 : 0;
                             title: "Seguridad y avisos";
                             subtitle: "Qué se ve y cuándo se protege el PC.";
-                            SwitchRow { label: "Bloquear Windows al alejarte"; hint: "Pasados 15 s sin el móvil se bloquea la sesión de Windows; se abre con tu clave de Windows."; checked <=> root.lock-windows; toggled(v) => { root.toggled-lock-windows(v); } }
+                            SwitchRow { label: "Bloquear Windows al alejarte"; hint: "Se bloquea Windows 15 s después de perder el móvil, o si SyncroUmbral se cierra a la fuerza. Se abre con tu clave de Windows."; checked <=> root.lock-windows; toggled(v) => { root.toggled-lock-windows(v); } }
                             SwitchRow { label: "Ocultar el contenido de los avisos"; hint: "Los avisos muestran solo la app. Útil al compartir pantalla."; checked <=> root.hide-content; toggled(v) => { root.toggled-hide(v); } }
                             Text { text: "Silenciar avisos emergentes con estas palabras"; color: Theme.text; }
                             Text { text: "Separadas por comas. Las notificaciones siguen en la lista, pero no saltan en pantalla."; color: Theme.muted; font-size: 12px; wrap: word-wrap; }

@@ -62,6 +62,7 @@ pub struct Ctx {
     sms_log: Mutex<Vec<(String, bool, String)>>,
     settings: Mutex<Settings>,
     last_present: std::sync::atomic::AtomicBool,
+    pub guard: crate::guard::Guard,
     gallery: Mutex<Gallery>,
     pub core: Arc<Core>,
     rt: tokio::runtime::Handle,
@@ -425,6 +426,7 @@ impl Ctx {
             sms_log: Mutex::new(Vec::new()),
             settings: Mutex::new(load_settings(&core.dir)),
             last_present: std::sync::atomic::AtomicBool::new(false),
+            guard: Default::default(),
             gallery: Mutex::new(Gallery::default()),
             core,
             rt,
@@ -2079,6 +2081,28 @@ pub fn expected_hash(sums: &str, ver: &str, name: &str) -> Result<String, String
         .ok_or_else(|| "La publicación no trae la huella del archivo".to_string())
 }
 
+/// Valor de un campo de la información de versión de un ejecutable de Windows (texto UTF-16 dentro del archivo).
+fn version_field(bin: &[u8], key: &str) -> Option<String> {
+    let needle: Vec<u8> = key.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+    let start = bin.windows(needle.len()).position(|w| w == needle)? + needle.len();
+    let value: Vec<u16> = bin[start..]
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .skip_while(|&c| c == 0) // relleno de alineación
+        .take_while(|&c| c != 0)
+        .take(64)
+        .collect();
+    String::from_utf16(&value).ok()
+}
+
+/// El contenido del instalador, no solo su nombre, tiene que ser SyncroUmbral en la versión anunciada.
+pub fn check_installer(bin: &[u8], ver: &str) -> Result<(), String> {
+    if version_field(bin, "ProductName").as_deref() != Some("SyncroUmbral") || version_field(bin, "ProductVersion").as_deref() != Some(ver) {
+        return Err("El archivo descargado no es SyncroUmbral en la versión anunciada: no se instala".into());
+    }
+    Ok(())
+}
+
 thread_local! {
     static SEND: RefCell<(Vec<String>, slint::Timer)> = RefCell::new((Vec::new(), slint::Timer::default()));
 }
@@ -2123,19 +2147,32 @@ impl Ctx {
         matches_mute(&self.settings.lock().unwrap().mute_words, title, text)
     }
 
+    /// Arma o desarma el vigilante según el ajuste. Solo se arma con el móvil presente: sin él la sesión ya se bloqueó.
+    pub fn sync_guard(&self) {
+        if !self.settings.lock().unwrap().lock_windows {
+            self.guard.disarm();
+        } else if self.last_present.load(Ordering::SeqCst) {
+            if let Err(e) = self.guard.arm() {
+                self.core.seclog(&format!("no se pudo iniciar el vigilante del bloqueo: {e}"));
+            }
+        }
+    }
+
     /// Bloquea la sesión de Windows si el móvil sigue ausente 15 s después de irse (y el ajuste está activo).
     pub fn on_presence(self: &Arc<Self>, present: bool) {
         let was = self.last_present.swap(present, Ordering::SeqCst);
+        if present {
+            self.sync_guard();
+        }
         if was && !present && self.settings.lock().unwrap().lock_windows {
             let me = self.clone();
             self.rt.spawn(async move {
                 tokio::time::sleep(Duration::from_secs(15)).await;
                 if !me.core.snapshot().present && me.settings.lock().unwrap().lock_windows {
                     me.core.seclog("el móvil se fue: se bloquea la sesión de Windows");
-                    #[cfg(windows)]
-                    unsafe {
-                        windows_sys::Win32::System::Shutdown::LockWorkStation();
-                    }
+                    crate::guard::lock_windows();
+                    // Ya está bloqueada: cerrar el programa ahora no tiene que volver a bloquearla.
+                    me.guard.disarm();
                 }
             });
         }
@@ -2356,6 +2393,7 @@ impl Ctx {
                 if hex::encode(Sha256::digest(&bin)) != want {
                     return Err("La huella de la descarga no coincide: no se instala".into());
                 }
+                check_installer(&bin, &ver)?;
                 let updates = me.core.dir.join("updates");
                 let _ = std::fs::remove_dir_all(&updates); // instaladores de actualizaciones anteriores
                 std::fs::create_dir_all(&updates).map_err(|e| e.to_string())?;
@@ -2368,6 +2406,8 @@ impl Ctx {
                     std::fs::copy(&exe, exe.with_extension("old")).map_err(|e| e.to_string())?;
                     let _ = std::fs::write(me.core.dir.join("update-pending"), format!("{}\n0", env!("CARGO_PKG_VERSION")));
                 }
+                // El instalador cierra el programa a la fuerza: es una salida voluntaria.
+                me.guard.disarm();
                 std::process::Command::new(&setup)
                     .args(["/S", "/ACTUALIZACION"])
                     .spawn()
@@ -2391,6 +2431,7 @@ pub fn wire_extras(win: &AppWindow, ctx: &Arc<Ctx>) {
     win.on_toggled_lock_windows(move |v| {
         c.settings.lock().unwrap().lock_windows = v;
         c.save_settings();
+        c.sync_guard();
     });
     let c = ctx.clone();
     win.on_toggled_hide(move |v| {
@@ -2966,5 +3007,43 @@ mod disco_tests {
         assert_eq!(dir_size(&d), 150);
         assert_eq!(dir_size(&d.join("no-existe")), 0);
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod installer_tests {
+    use super::*;
+
+    fn fake(name: &str, ver: &str) -> Vec<u8> {
+        let mut v = b"MZ".to_vec();
+        for (k, val) in [("ProductName", name), ("ProductVersion", ver)] {
+            v.extend(k.encode_utf16().chain([0, 0]).chain(val.encode_utf16()).chain([0]).flat_map(u16::to_le_bytes));
+        }
+        v
+    }
+
+    #[test]
+    fn installer_content_must_match_the_announced_version() {
+        assert!(check_installer(&fake("SyncroUmbral", "0.9.3"), "0.9.3").is_ok());
+        assert!(check_installer(&fake("SyncroUmbral", "0.9.2"), "0.9.3").is_err(), "antiguo renombrado");
+        assert!(check_installer(&fake("SyncroUmbral", "0.9.30"), "0.9.3").is_err());
+        assert!(check_installer(&fake("Otro", "0.9.3"), "0.9.3").is_err(), "otro producto");
+        assert!(check_installer(b"MZ descarga cortada", "0.9.3").is_err());
+    }
+
+    #[test]
+    fn signed_list_must_name_the_announced_installer() {
+        let sums = "abc123  SyncroUmbral-0.9.2-setup.exe\n";
+        assert!(expected_hash(sums, "0.9.3", "SyncroUmbral-0.9.3-setup.exe").is_err(), "lista antigua en etiqueta nueva");
+        assert_eq!(expected_hash(sums, "0.9.2", "SyncroUmbral-0.9.2-setup.exe").unwrap(), "abc123");
+        assert!(!is_newer("0.9.2", "0.9.3"), "nunca se baja de versión");
+    }
+
+    /// Contra un instalador real: SYNCRO_SETUP=ruta SYNCRO_VER=x.y.z cargo test --release real_installer -- --ignored
+    #[test]
+    #[ignore]
+    fn real_installer_declares_its_version() {
+        let bin = std::fs::read(std::env::var("SYNCRO_SETUP").unwrap()).unwrap();
+        check_installer(&bin, &std::env::var("SYNCRO_VER").unwrap()).unwrap();
     }
 }

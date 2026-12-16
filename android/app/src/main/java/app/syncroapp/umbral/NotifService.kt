@@ -36,8 +36,10 @@ class NotifService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
         val wasCall = sbn.notification.category == android.app.Notification.CATEGORY_CALL ||
             CallOps.isCellularPkg(this, sbn.packageName)
+        // Lo que nunca se compartió tampoco se anuncia al retirarse.
+        val key = NotifOps.sharedAs(this, sbn)?.first ?: return
         if (!wasCall) {
-            Link.send(JSONObject().put("t", "notif_gone").put("key", sbn.key))
+            Link.send(JSONObject().put("t", "notif_gone").put("key", key))
             return
         }
         callReason = reason
@@ -46,12 +48,27 @@ class NotifService : NotificationListenerService() {
         // completa, en curso). Se espera un momento: si sigue habiendo una notificación de llamada, el PC la recibe de nuevo
         // y la llamada no parpadea ni desaparece; si no, se avisa de que terminó.
         handler.postDelayed({
-            Link.send(JSONObject().put("t", "notif_gone").put("key", sbn.key).put("reason", callReason))
+            Link.send(JSONObject().put("t", "notif_gone").put("key", key).put("reason", callReason))
             val ranking = currentRanking
             for (a in activeNotifications.orEmpty()) {
                 NotifOps.toJson(this, a, ranking)?.takeIf { it.optBoolean("call") }?.let { Link.send(it.put("t", "notif")) }
             }
         }, 1500)
+    }
+
+    /**
+     * Cambia una preferencia y retira al momento del PC lo que deja de compartirse (o pasa a compartirse con menos detalle).
+     * Lo que pasa a compartirse llegará con la siguiente actualización o al reconectar, sin lanzar avisos de golpe.
+     */
+    fun applyChange(change: () -> Unit) {
+        val active = activeNotifications.orEmpty()
+        val before = active.map { NotifOps.sharedAs(this, it) }
+        change()
+        active.forEachIndexed { i, sbn ->
+            val old = before[i] ?: return@forEachIndexed
+            val now = NotifOps.sharedAs(this, sbn)
+            if (now == null || now.second < old.second) Link.send(JSONObject().put("t", "notif_gone").put("key", old.first))
+        }
     }
 
     @Volatile private var callReason = -1

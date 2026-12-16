@@ -16,3 +16,21 @@
 Recuperación: clave de respaldo (Argon2). No sustituye el inicio de sesión de Windows.
 No probado en esta pasada: suspensión/hibernación, cambio de usuario, modo avión, miniaturas de Windows con la app bloqueada.
 Claves: móvil en Android Keystore; PC cifradas con DPAPI; publicaciones firmadas con ECDSA P-256 (clave fuera del repositorio). Sin secretos en el historial de git (búsqueda por patrones; no equivale a gitleaks).
+
+## Bloqueo ante cierre inesperado (0.9.3)
+Alternativas: servicio de Windows (exige administrador y no puede bloquear la sesión del usuario desde la sesión 0: descartado); tarea programada periódica (lenta y gasta); **vigilante hijo** esperando en una tubería (elegido: sin privilegios, 1,7 MB privados, sin CPU).
+
+| Caso | Comportamiento | Verificado |
+|---|---|---|
+| «Salir», actualización | Se despide, no bloquea | Prueba unitaria y ejecutable real con «bye» |
+| Cierre forzado o fallo | Bloquea a los 2 s | Solo la decisión (prueba unitaria). **Falta en el equipo** |
+| Instalar o desinstalar (`taskkill` por nombre) | Mueren ambos dentro de los 2 s | **Falta** |
+| Ajuste desactivado | Sin vigilante | Lectura del código |
+| Móvil ausente | Bloqueo normal a los 15 s y se desarma | Lectura del código |
+| Suspensión e hibernación | Procesos congelados, sin efecto | **Falta** |
+| Apagado o reinicio | La sesión termina | **Falta** |
+| Finalizar árbol de procesos | No bloquea | Limitación |
+No hay reinicio automático, así que no puede haber ciclos de bloqueo.
+
+## Actualizador
+La lista `SHA256SUMS.txt` firmada ya es el manifiesto: ata nombre (producto y versión) y huella. No se añade otro formato para no romper a quien actualiza desde 0.9.2. No hay canal estable todavía (todo es beta). No cubierto: ocultar una versión más nueva.

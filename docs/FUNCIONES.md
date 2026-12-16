@@ -34,7 +34,7 @@ variar por modelo de teléfono y versión.
 |---|---|---|---|
 | M0 | Bloqueo y desbloqueo de SyncroUmbral por presencia, con botones en la notificación | Hecho | Función central |
 | M1 | Bloquear también la sesión de Windows al alejarte | Hecho | Opcional (apagado por defecto): pasados 15 s sin el móvil bloquea Windows. Desbloquear Windows con el móvil queda fuera: exige un componente de inicio de sesión y es arriesgado. No se probó el bloqueo real para no bloquear el PC en pruebas; la lógica de espera sí |
-| M2 | Copiar al portapapeles los códigos de verificación (2FA) con un clic | Hecho | Botón «Copiar código» en la tarjeta y en el aviso emergente; se detecta en cualquier notificación (también SMS) que hable de códigos |
+| M2 | Copiar al portapapeles los códigos de verificación (2FA) con un clic | Hecho | Botón «Copiar código» en la tarjeta y en el aviso emergente; se detecta en cualquier notificación (también SMS) que hable de códigos. Desde la 0.9.3 el móvil oculta los códigos por defecto: el botón aparece solo si se desactiva esa protección |
 | M3 | Reglas de notificaciones (por app, palabra, horario) y modo concentración | Parcial | Hecho: silenciar el aviso emergente por palabras. Por app ya existía (`notif_mute`). **Pendiente**: horarios y modo concentración |
 | M4 | Ocultar el contenido de las notificaciones mientras compartes pantalla | Hecho | Interruptor: avisos y lista muestran solo la app y «Contenido oculto». Es manual; no detecta que compartes pantalla |
 | M5 | Buscar el móvil: hacerlo sonar desde el PC y ver su batería | Hecho | Suena al máximo (alarma) hasta 60 s y restaura el volumen. La batería ya se ve en el panel lateral |

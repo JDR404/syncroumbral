@@ -426,6 +426,8 @@ pub fn run() {
     let _ = std::fs::remove_file(&pending_path);
     startlog("listo");
     let _ = slint::run_event_loop_until_quit();
+    // Salida voluntaria (menú «Salir», actualización): el vigilante no debe bloquear Windows.
+    ctx.guard.disarm();
     startlog("cierre normal");
     ctx.edge_close_all();
     // Salir no deja abiertas las ventanas que controlan el móvil.

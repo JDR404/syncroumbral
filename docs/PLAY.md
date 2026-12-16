@@ -67,7 +67,8 @@ distinta de la del APK de GitHub: quien tenga una debe desinstalarla para pasar 
 
 **Notification access.**
 
-> Core feature: show the phone's notifications on the paired PC and let the user reply to or dismiss them. Content goes only to the user's PC.
+> Core feature: show the phone's notifications on the paired PC and let the user reply to or dismiss them. Content goes only to the user's PC. On the phone the user chooses, per app, full content, app name only or nothing;
+> filtering happens before transmission, and recognised verification codes are withheld by default.
 
 **Display over other apps** (`SYSTEM_ALERT_WINDOW`).
 

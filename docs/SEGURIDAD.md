@@ -42,3 +42,9 @@ Revisado y sin hallazgos: mensajes previos a la autenticación limitados a 16 KB
 
 ## Cómo informar de un problema
 Abre una incidencia en el repositorio sin datos sensibles, o escribe al desarrollador (contacto en el README).
+
+## Desde la 0.9.3
+
+- **Notificaciones**: el filtro está en el móvil y se aplica antes de leer el contenido. El PC no puede pedir lo excluido ni pulsar sus botones. Lo ya puesto en la cola de envío no se puede retirar. La detección de códigos es una heurística.
+- **Cierre forzado**: con «Bloquear Windows al alejarte», un proceso vigilante del mismo programa bloquea Windows si este muere sin despedirse. No protege si se terminan los dos a la vez (p. ej. «Finalizar árbol de procesos»), si Windows ya está apagándose, ni frente a alguien con su sesión abierta que desactive el ajuste. No sustituye el bloqueo de Windows. La presencia es conectividad de red, no cercanía física.
+- **Actualizador**: firma de la lista, nombre y versión del instalador, huella, y producto y versión grabados en el archivo. No detecta que alguien oculte una publicación más nueva.

@@ -1,20 +1,14 @@
-# Resumen ejecutivo — 2026-12-16 (base: 0.9.2, commit c99d273)
+# Resumen ejecutivo — candidata 0.9.3 (2026-12-16, sin publicar)
 
 ## Veredicto: **GO PARA PRUEBAS INTERNAS**
-No hay hallazgos P0 conocidos. Todavía no para pruebas cerradas: faltan el video, el acceso de los revisores probado y las declaraciones en Play Console.
+No para pruebas cerradas ni producción: la 0.9.3 no se ha probado en ningún teléfono, falta el video y nadie ha recorrido el acceso del revisor.
 
-| | Estado |
-|---|---|
-| Compilación release y AAB | Correctos; `bundletool validate` y `build-apks` sin errores; AAB firmado con la clave local (874 KB, descarga estimada 474 KB) |
-| Pruebas | PC 76 aprobadas y 4 omitidas; Android 2 (antes 0); lint sin errores |
-| Seguridad | 1 fallo corregido en el actualizador del PC (H-01) |
-| Google Play | Riesgo principal: SMS y registro de llamadas (H-05) |
-| Privacidad | Política coherente con el código revisado; sin SDK de analítica ni publicidad |
+| | 0.9.2 (auditada) | Candidata 0.9.3 |
+|---|---|---|
+| Notificaciones | El móvil enviaba todas; filtro solo en el PC | Filtro por app en el móvil; códigos ocultos |
+| Cierre forzado del PC | Windows quedaba sin bloquear | Vigilante que bloquea |
+| Actualizador | Nombre del instalador sin atar a la versión | Nombre, huella, producto y versión interna |
+| Pruebas | PC 74 · Android 0 | PC 79 (+5 omitidas, 2 ejecutadas a mano) · Android 46 |
+| Artefactos | — | `C:\dev\SyncroUmbral-0.9.3-rc\` |
 
-## Problemas principales pendientes
-1. Excepción de SMS/registro de llamadas: la decide Google.
-2. Sin video ni prueba del recorrido del revisor.
-3. Sin matriz de dispositivos: solo un Pixel 9 Pro (y un Redmi en versiones antiguas).
-
-## Impacto en usuarios existentes
-Ninguno hasta publicar. La corrección H-01 acepta los instaladores con el nombre que ya se usa (`SyncroUmbral-X.Y.Z-setup.exe`).
+Detalle y continuidad: `24_CONTINUIDAD_RC093.md`.

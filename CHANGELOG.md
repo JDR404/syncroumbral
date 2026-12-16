@@ -1,13 +1,19 @@
 # Cambios
 
-## Sin publicar
+## 0.9.3 — candidata, sin publicar
 
 ### Qué ha cambiado
-- Seguridad: al actualizar, el programa del PC comprueba además que el instalador sea el de la versión anunciada.
+- Usted elige en el móvil qué notificaciones van al PC (Ajustes → «Notificaciones que van al PC»): todo, solo el nombre de la app, o nada, app por app. Lo excluido no sale del teléfono.
+- Los códigos de verificación que se reconocen llegan al PC sin su contenido. Por eso el botón «Copiar código» del PC no los tendrá; si lo prefiere como antes, apague la protección en el móvil. La detección no es infalible.
+- Si activó «Bloquear Windows al alejarte» y el programa del PC se cierra a la fuerza o falla, Windows se bloquea.
+- Seguridad de la actualización: el instalador tiene que ser el de la versión anunciada, por nombre y por contenido.
+- El móvil ya no deja que una carpeta se reemplace por un archivo al copiar desde el PC.
 
 ### Detalles técnicos
-- `expected_hash` en el actualizador. Pruebas nuevas: código de vinculación caducado, mensajes malformados y `RateLimit` en Android (JUnit, solo pruebas; ahora en CI).
-- Auditoría en `docs/auditoria-play-store/`.
+- `NotifPolicy` decide antes de leer la notificación; preferencias en `umbral_notif` (sobreviven a desvincular). En «solo nombre» se envía un resumen de la clave.
+- Vigilante `--guard` (`guard.rs`): mismo ejecutable, sin privilegios; bloquea si la tubería se cierra sin «bye».
+- `expected_hash` y `check_installer` en el actualizador. Pruebas de Android con Robolectric (API 26, 30 y 35).
+- Android versionCode 26.
 
 ## 0.9.2 — 2026-12-09
 

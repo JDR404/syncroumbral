@@ -62,17 +62,19 @@ object CallOps {
             pkg == "com.google.android.dialer" || pkg == "com.samsung.android.incallui" || pkg == "com.android.incallui"
     }
 
-    private fun sbnFor(key: String): StatusBarNotification? =
-        if (key.isEmpty()) null else NotifService.instance?.activeNotifications.orEmpty().firstOrNull { it.key == key }
+    /** Solo se encuentran las notificaciones que se comparten: el PC no puede pulsar botones de una app excluida. */
+    private fun sbnFor(ctx: Context, key: String): StatusBarNotification? =
+        if (key.isEmpty()) null else NotifService.instance?.activeNotifications.orEmpty()
+            .firstOrNull { NotifOps.sharedAs(ctx, it)?.first == key }
 
     /** Primera llamada entrante visible si el PC no indicó cuál. */
-    private fun pick(key: String): StatusBarNotification? =
-        sbnFor(key) ?: NotifService.instance?.activeNotifications.orEmpty()
-            .firstOrNull { it.notification.category == Notification.CATEGORY_CALL }
+    private fun pick(ctx: Context, key: String): StatusBarNotification? =
+        sbnFor(ctx, key) ?: NotifService.instance?.activeNotifications.orEmpty()
+            .firstOrNull { it.notification.category == Notification.CATEGORY_CALL && NotifOps.sharedAs(ctx, it) != null }
 
     @Suppress("MissingPermission")
     private fun answer(ctx: Context, key: String): JSONObject {
-        val sbn = pick(key)
+        val sbn = pick(ctx, key)
         val cellular = sbn == null || isCellular(ctx, sbn.packageName)
         if (cellular) {
             if (!canAnswerPhone(ctx)) {
@@ -88,16 +90,16 @@ object CallOps {
         }
         // Enviar el botón no garantiza nada: si Android bloquea abrir la pantalla, no avisa. Se comprueba que la notificación
         // dejó de ofrecer "Contestar" (la llamada pasó a estar en curso o terminó).
-        if (!waitAnswered(sbn.key)) {
+        if (!waitAnswered(ctx, NotifOps.sharedAs(ctx, sbn)?.first.orEmpty())) {
             throw IllegalStateException("Android no dejó abrir la llamada desde segundo plano. Contéstala en el móvil.")
         }
         return JSONObject().put("via", "notificacion")
     }
 
-    private fun waitAnswered(key: String): Boolean {
+    private fun waitAnswered(ctx: Context, key: String): Boolean {
         val until = System.currentTimeMillis() + 3000
         while (System.currentTimeMillis() < until) {
-            val s = sbnFor(key)
+            val s = sbnFor(ctx, key)
             if (s == null || !hasAnswerAction(s.notification)) return true
             Thread.sleep(200)
         }
@@ -106,7 +108,7 @@ object CallOps {
 
     @Suppress("MissingPermission")
     private fun end(ctx: Context, key: String): JSONObject {
-        val sbn = pick(key)
+        val sbn = pick(ctx, key)
         if (sbn != null && press(ctx, sbn, END, false)) return JSONObject().put("via", "notificacion")
         if (!canAnswerPhone(ctx)) {
             throw IllegalStateException("No se pudo colgar: falta el permiso \"Contestar llamadas\" en la app SyncroUmbral del móvil")

@@ -10,3 +10,5 @@
 Advertencias: la definición no nombra expresamente «el PC del usuario»; si Google discrepa, declarar mensajes, contactos, historial, archivos, fotos y apps
 instaladas como recogidos para «funcionalidad de la app», sin compartir. El propietario debe confirmarlo.
 Anuncios: **No**. Clasificación: utilidad/productividad, sin contenido generado para otros. Público: adultos (no dirigida a niños). Acceso restringido: sin credenciales, pero requiere el programa de PC (dar instrucciones).
+
+La 0.9.3 reduce lo que se transmite; las respuestas no cambian.

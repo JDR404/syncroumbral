@@ -14,8 +14,8 @@ android {
         applicationId = "dev.syncroapp.syncroumbral"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "0.9.2"
+        versionCode = 26
+        versionName = "0.9.3"
     }
 
     // La clave de firma NO está en el repositorio: cada quien genera la suya (ver docs/INSTALACION.md) y la describe en
@@ -48,6 +48,9 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -59,6 +62,9 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    // Solo pruebas: clases de Android reales en la JVM (archivos, preferencias, permisos, notificaciones). No va en la app.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Lector de QR dentro de la propia app (Apache-2.0): sin servicios de Google ni telemetría.

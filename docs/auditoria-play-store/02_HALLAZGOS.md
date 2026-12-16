@@ -14,3 +14,18 @@
 | H-10 | P3 | `docs/SEGURIDAD.md` decía que mDNS publica el nombre del equipo; ya no | `discovery.rs` | **Corregido** |
 | H-11 | P3 | La web no tenía preguntas frecuentes, desvinculación ni aviso de SmartScreen | Revisión en vivo | **Preparado** en PR de syncroapp (sin publicar) |
 | H-12 | P3 | `releases/latest` lleva a la lista porque todo es «pre-release» | `curl` | Abierto |
+
+## Actualización 0.9.3
+| Id | Estado nuevo |
+|---|---|
+| H-01 | Ampliado: `check_installer` exige producto y versión grabados en el archivo (probado con el instalador real) |
+| H-02 | 46 pruebas (Android 8, 11 y 15 con Robolectric). Sin pruebas instrumentadas en dispositivo |
+| H-03 | **Corregido** en el móvil (`NotifPolicy`) |
+| H-04 | **Mitigado** (`guard.rs`). Queda: terminar ambos procesos a la vez |
+
+| Id | Sev. | Nuevo | Estado |
+|---|---|---|---|
+| H-13 | P2 | Copiar una carpeta vacía del móvil encima con un archivo la borraba (`FileOps.write`) | **Corregido**, con prueba |
+| H-14 | P3 | La protección de códigos deja sin contenido el botón «Copiar código» del PC | Decisión del propietario; activada por defecto |
+| H-15 | P3 | La clave de una notificación puede llevar números o nombres | **Corregido** en «solo nombre»; en «completo» viaja como antes |
+| H-16 | P3 | Al volver a compartir una app, lo ya activo no reaparece hasta que se actualice o se reconecte | Aceptado |

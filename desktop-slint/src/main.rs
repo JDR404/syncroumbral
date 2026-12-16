@@ -41,6 +41,7 @@ mod ui;
 mod vault;
 
 mod glue;
+mod guard;
 #[cfg(test)]
 mod glue_tests;
 mod shell;
@@ -50,5 +51,9 @@ mod icons;
 slint::include_modules!();
 
 fn main() {
+    // Antes que nada: el vigilante no debe tocar la instancia única ni los datos.
+    if guard::run_if_requested() {
+        return;
+    }
     shell::run();
 }
