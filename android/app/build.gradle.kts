@@ -58,6 +58,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Lector de QR dentro de la propia app (Apache-2.0): sin servicios de Google ni telemetría.

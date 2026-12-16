@@ -1,7 +1,6 @@
 # Estado de la auditoría
 
-- **Fase**: correcciones de la primera pasada hechas en la rama `auditoria-360` (sin fusionar). Informe: `docs/auditoria-2026-12/INFORME.md`.
-- **Punto de recuperación**: etiqueta `auditoria-base-2026-12-08`.
-- **Siguiente**: fusionar esta rama (0.9.0 y política de privacidad ya publicadas) → captura de tráfico y recorrido
-  de interfaz en dispositivo → plan de testers.
-- **Bloqueos**: dispositivo en mano del usuario; video y testers; decisión sobre SMS y registro de llamadas si Play rechaza.
+- **Fase** (2026-12-16): segunda auditoría completa en la rama `auditoria-play-store` (sin fusionar). Informes: `docs/auditoria-play-store/` (empezar por `00`).
+- **Veredicto**: GO para pruebas internas.
+- **Siguiente**: fusionar y publicar versión → instalar el APK del AAB en el Pixel → capturas restantes y video → Play Console.
+- **Hallazgos abiertos**: H-03 (filtro de notificaciones en el móvil), H-04, H-05, H-06, H-07 (ver `02_HALLAZGOS.md`).

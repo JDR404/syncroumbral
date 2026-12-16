@@ -1,0 +1,5 @@
+2026-12-16
+PC: cargo test --release -> 76 passed; 0 failed; 4 ignored
+Android: testReleaseUnitTest -> 2 tests, 0 failures; lintRelease 0 errores, 42 avisos
+AAB: bundletool 1.18.3 (sha256 a099cfa1…1e29) validate OK; build-apks OK; get-size 474030 bytes
+jarsigner: jar verified, CN=SyncroUmbral, O=SyncroApp

@@ -932,3 +932,23 @@ async fn sending_to_a_folder_that_does_not_exist_yet_creates_it_first() {
     assert_eq!(ops[1].0, "ls");
     assert_eq!(ops[2], ("write".to_string(), "Download/SyncroUmbral/hola.txt".to_string()));
 }
+
+
+#[tokio::test]
+async fn malformed_messages_never_authenticate_nor_stop_the_server() {
+    let h = harness(Duration::from_secs(10)).await;
+    for raw in ["no es json", "{}", r#"{"t":"pair"}"#, r#"{"t":"hello","id":123}"#, r#"{"t":"auth","sig":"!!"}"#, "[[[[[["] {
+        let mut ws = connect(h.port, &h.fp).await.unwrap();
+        ws.send(Message::Text(raw.into())).await.unwrap();
+        // El PC contesta con un error o corta: nunca abre sesión.
+        if let Ok(Some(Ok(Message::Text(t)))) = timeout(Duration::from_secs(3), ws.next()).await {
+            let v: Value = serde_json::from_str(t.as_str()).unwrap();
+            assert_eq!(v["t"], "error", "respuesta a {raw}: {v}");
+        }
+        h.core.limits.success("127.0.0.1".parse().unwrap()); // que el bloqueo por fallos no tape el resto de casos
+    }
+    // Sigue atendiendo a un móvil legítimo.
+    let key = SigningKey::random(&mut rand::rngs::OsRng);
+    pair_device(&h, &key).await;
+    assert!(h.core.find_device(&key_id(&spki(&key))).is_some());
+}

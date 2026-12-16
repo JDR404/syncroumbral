@@ -34,7 +34,7 @@ Revisado y sin hallazgos: mensajes previos a la autenticación limitados a 16 KB
 
 ## Limitaciones conocidas (no resueltas)
 - **El reto firmado no enlaza la sesión TLS** (firma `umbral-v1 ‖ nonce`, sin la huella del PC). No es explotable hoy porque el móvil solo habla con el PC fijado, pero lo correcto es incluir la huella; cambiaría el protocolo y exigiría actualizar PC y móvil a la vez. Pendiente para una v2.
-- **mDNS** anuncia el nombre del equipo y los 16 primeros caracteres de la huella a toda la red local. No da acceso, pero revela que SyncroUmbral está en uso.
+- **mDNS** anuncia un nombre derivado de la huella (no el del equipo) y sus 16 primeros caracteres a toda la red local. No da acceso, pero revela que SyncroUmbral está en uso.
 - **Puerto local 47601** (segunda instancia / «Enviar al móvil»): solo escucha en 127.0.0.1, pero cualquier proceso local puede pedir que se envíe un archivo **a tu propio móvil** (no a otro destino).
 - Los ejecutables **no están firmados con certificado de Windows**: SmartScreen puede avisar. La actualización automática sí verifica la firma propia.
 - Si la **clave de firma de publicaciones se pierde**, las actualizaciones automáticas dejan de aceptarse hasta publicar una versión con otra clave instalada a mano.

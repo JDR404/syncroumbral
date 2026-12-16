@@ -2065,6 +2065,20 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     version_tuple(latest) > version_tuple(current)
 }
 
+/// Huella firmada del instalador de la versión `ver`. La firma cubre la lista, no la etiqueta de la publicación: exigir que
+/// el archivo lleve esa versión impide volver a publicar un instalador antiguo (y bien firmado) como si fuera nuevo.
+pub fn expected_hash(sums: &str, ver: &str, name: &str) -> Result<String, String> {
+    if name != format!("SyncroUmbral-{ver}-setup.exe") {
+        return Err("El instalador no corresponde a la versión anunciada: no se instala".into());
+    }
+    sums.lines()
+        .find_map(|l| {
+            let (h, n) = l.split_once(' ')?;
+            (n.trim().trim_start_matches('*') == name).then(|| h.to_lowercase())
+        })
+        .ok_or_else(|| "La publicación no trae la huella del archivo".to_string())
+}
+
 thread_local! {
     static SEND: RefCell<(Vec<String>, slint::Timer)> = RefCell::new((Vec::new(), slint::Timer::default()));
 }
@@ -2337,10 +2351,7 @@ impl Ctx {
                 let sums = String::from_utf8(sums_raw).map_err(|e| e.to_string())?;
                 let bin = get(&setup_url)?;
                 let name = setup_url.rsplit('/').next().unwrap_or("");
-                let want = sums.lines().find_map(|l| {
-                    let (h, n) = l.split_once(' ')?;
-                    (n.trim().trim_start_matches('*') == name).then(|| h.to_lowercase())
-                }).ok_or("La publicación no trae la huella del archivo")?;
+                let want = expected_hash(&sums, &ver, name)?;
                 use sha2::{Digest, Sha256};
                 if hex::encode(Sha256::digest(&bin)) != want {
                     return Err("La huella de la descarga no coincide: no se instala".into());
@@ -2456,6 +2467,11 @@ mod extras_tests {
         assert!(matches_mute("oferta, Sorteo", "Gran OFERTA hoy", ""));
         assert!(!matches_mute("", "oferta", "x"));
         assert!(!matches_mute(" , ", "a", "b"));
+        let sums = "AB12 *SyncroUmbral-0.9.3-setup.exe\ncd34 *SyncroUmbral-0.7.9-setup.exe";
+        assert_eq!(expected_hash(sums, "0.9.3", "SyncroUmbral-0.9.3-setup.exe").unwrap(), "ab12");
+        // Etiqueta nueva con un instalador antiguo: aunque su huella esté firmada, no vale.
+        assert!(expected_hash(sums, "9.9.9", "SyncroUmbral-0.7.9-setup.exe").is_err());
+        assert!(expected_hash("", "0.9.3", "SyncroUmbral-0.9.3-setup.exe").is_err());
         assert!(is_newer("v0.4.1", "0.4.0") && is_newer("0.10.0", "0.9.9") && !is_newer("v0.4.0", "0.4.0"));
     }
 }

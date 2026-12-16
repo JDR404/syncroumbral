@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+### Qué ha cambiado
+- Seguridad: al actualizar, el programa del PC comprueba además que el instalador sea el de la versión anunciada.
+
+### Detalles técnicos
+- `expected_hash` en el actualizador. Pruebas nuevas: código de vinculación caducado, mensajes malformados y `RateLimit` en Android (JUnit, solo pruebas; ahora en CI).
+- Auditoría en `docs/auditoria-play-store/`.
+
 ## 0.9.2 — 2026-12-09
 
 ### Qué ha cambiado
