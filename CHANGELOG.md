@@ -5,6 +5,7 @@
 ### Qué ha cambiado
 - Nuevo diseño de la aplicación de PC: letra más grande, nada cortado ni encimado, ajustes por categorías, tema claro, color de acento, densidad y tamaño de texto.
 - Desvincular un móvil, olvidar una sesión o quitar un servicio ahora piden confirmación.
+- Nuevo diseño de la app del móvil (Material 3): iconos, tema claro u oscuro y, si quiere, los colores de su fondo de pantalla.
 - Usted elige en el móvil qué notificaciones van al PC (Ajustes → «Notificaciones que van al PC»): todo, solo el nombre de la app, o nada, app por app. Lo excluido no sale del teléfono.
 - Los códigos de verificación que se reconocen llegan al PC sin su contenido. Por eso el botón «Copiar código» del PC no los tendrá; si lo prefiere como antes, apague la protección en el móvil. La detección no es infalible.
 - Si activó «Bloquear Windows al alejarte» y el programa del PC se cierra a la fuerza o falla, Windows se bloquea.

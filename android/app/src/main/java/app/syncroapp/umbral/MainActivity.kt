@@ -1,14 +1,10 @@
 package app.syncroapp.umbral
 
 import android.Manifest
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,17 +16,27 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.ViewCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.navigation.NavigationBarView
+import com.google.android.material.navigationrail.NavigationRailView
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
+import com.google.android.material.R as M
 
 /**
  * Aplicación de gestión de SyncroUmbral en el móvil, separada en cuatro secciones:
@@ -39,46 +45,45 @@ import org.json.JSONObject
 /** Identificador de la app antes de la 0.9.0. */
 private const val OLD_PACKAGE = "app.syncroapp.umbral"
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
     private companion object {
-        const val BG = 0xFF0E1415.toInt()
-        const val SURFACE = 0xFF171D1E.toInt()
-        const val SURFACE2 = 0xFF1F2A2C.toInt()
-        const val PRIMARY = 0xFF4FD8EB.toInt()
-        const val ON_PRIMARY = 0xFF00363D.toInt()
-        const val TEXT = 0xFFDEE3E5.toInt()
-        const val MUTED = 0xFFA3ADAF.toInt()
-        const val OK = 0xFF78DC77.toInt()
-        const val OK_BG = 0xFF12301A.toInt()
-        const val BAD = 0xFFFFB4AB.toInt()
-        const val BAD_BG = 0xFF3A1B18.toInt()
-        const val WARN = 0xFFFFD8A8.toInt()
-        const val WARN_BG = 0xFF3A2A14.toInt()
         const val SITE = "https://www.syncroapp.dev/syncroumbral/"
         const val REQ_PICK = 10
         const val AUTOSTART = "Inicio automático"
         val PAGES = listOf("Inicio", "Permisos", "Ajustes", "Info")
+        val PAGE_IDS = listOf(R.id.nav_home, R.id.nav_permissions, R.id.nav_settings, R.id.nav_info)
+        val PAGE_ICONS = listOf(R.drawable.ic_home, R.drawable.ic_shield, R.drawable.ic_tune, R.drawable.ic_info)
     }
 
     private lateinit var store: Store
+    private lateinit var appearance: Appearance
+    private lateinit var ui: Ui
+    private lateinit var nav: NavigationBarView
+    private lateinit var statusBadge: FrameLayout
     private lateinit var connView: TextView
     private lateinit var connSub: TextView
-    private lateinit var permAlert: LinearLayout
+    private lateinit var permAlert: View
     private lateinit var permAlertText: TextView
-    private lateinit var a11yAlert: LinearLayout
+    private lateinit var a11yAlert: View
     private lateinit var a11yText: TextView
-    private lateinit var batteryAlert: TextView
-    private lateinit var pairCard: LinearLayout
-    private lateinit var quickCard: LinearLayout
+    private lateinit var batteryAlert: View
+    private lateinit var batteryText: TextView
+    private lateinit var pairCard: View
+    private lateinit var quickCard: View
     private lateinit var permSummary: TextView
+    private lateinit var permProgress: LinearProgressIndicator
     private lateinit var linkedText: TextView
-    private lateinit var unpairButton: Button
-    private lateinit var keepAliveSwitch: Switch
-    private lateinit var modeBasic: Button
-    private lateinit var modeAdvanced: Button
+    private lateinit var unpairButton: MaterialButton
+    private lateinit var otherPcButton: MaterialButton
+    private lateinit var otherPc: View
+    private var showOtherPc = false
+    private lateinit var keepAliveSwitch: MaterialSwitch
+    private lateinit var modeToggle: MaterialButtonToggleGroup
+    private var modeBasicId = 0
+    private var modeAdvancedId = 0
     private lateinit var modeText: TextView
-    private lateinit var wizardButton: Button
-    private lateinit var notifAlert: LinearLayout
+    private lateinit var wizardButton: MaterialButton
+    private lateinit var notifAlert: View
     private var listenerDownSince = 0L
     private var lastRebind = 0L
     private val rows = ArrayList<PermRow>()
@@ -86,7 +91,6 @@ class MainActivity : Activity() {
     private var wizardTotal = 0
     private var waiting: PermRow? = null
     private val pages = ArrayList<View>()
-    private val navButtons = ArrayList<TextView>()
     private var page = 0
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
@@ -104,247 +108,218 @@ class MainActivity : Activity() {
         val title: String, val desc: String, val disclosure: String, val restricted: Boolean,
         val granted: () -> Boolean, val ask: () -> Unit,
     ) {
-        lateinit var pill: TextView
-        lateinit var button: Button
-        lateinit var revoke: Button
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    private fun shape(color: Int, radiusDp: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radiusDp).toFloat()
-    }
-
-    private fun text(s: String, sp: Float, color: Int = TEXT, bold: Boolean = false) = TextView(this).apply {
-        text = s
-        textSize = sp
-        setTextColor(color)
-        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-    }
-
-    private fun lp(top: Int = 0, bottom: Int = 0) =
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(top); bottomMargin = dp(bottom)
-        }
-
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = shape(SURFACE, 24)
-        setPadding(dp(18), dp(16), dp(18), dp(16))
-        layoutParams = lp(bottom = 12)
-    }
-
-    /** Botón redondeado: relleno (acción principal) o con contorno. */
-    private fun pill(label: String, filled: Boolean = true, color: Int = PRIMARY, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 14f
-        setTextColor(if (filled) ON_PRIMARY else color)
-        minHeight = dp(44)
-        minimumHeight = dp(44)
-        setPadding(dp(20), 0, dp(20), 0)
-        background = if (filled) shape(color, 22) else GradientDrawable().apply {
-            setColor(Color.TRANSPARENT)
-            cornerRadius = dp(22).toFloat()
-            setStroke(dp(1), 0xFF3F4849.toInt())
-        }
-        stateListAnimator = null
-        setOnClickListener { onClick() }
-    }
-
-    private fun styleSeg(b: Button, active: Boolean) {
-        b.background = shape(if (active) PRIMARY else SURFACE2, 22)
-        b.setTextColor(if (active) ON_PRIMARY else TEXT)
+        lateinit var status: TextView
+        lateinit var button: MaterialButton
+        lateinit var revoke: MaterialButton
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.beforeCreate(this)
         super.onCreate(savedInstanceState)
         store = Store(this)
+        appearance = Appearance(this)
+        ui = Ui(this)
         KeyManager.ensureKey()
         buildRows()
         if (savedInstanceState == null) warnOldApp()
 
-        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
+        // En pantallas anchas (tableta o apaisado) las secciones van en un lateral; en el teléfono, abajo.
+        val wide = resources.configuration.screenWidthDp >= 600
+        nav = if (wide) NavigationRailView(this) else com.google.android.material.bottomnavigation.BottomNavigationView(this)
+        nav.labelVisibilityMode = NavigationBarView.LABEL_VISIBILITY_LABELED
+        PAGES.forEachIndexed { i, name -> nav.menu.add(0, PAGE_IDS[i], i, name).setIcon(PAGE_ICONS[i]) }
+        nav.setOnItemSelectedListener { show(PAGE_IDS.indexOf(it.itemId)); true }
 
-        // Cabecera: el logo va dentro de un recuadro con margen interno para que respire junto al título.
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(48), dp(20), dp(8))
-        }
-        header.addView(android.widget.ImageView(this).apply {
+        // Cabecera: el logo en su recuadro, con aire, junto al nombre.
+        val bar = ui.row().apply { setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12)) }
+        bar.addView(android.widget.ImageView(this).apply {
             setImageResource(R.drawable.ic_logo)
-            contentDescription = "SyncroUmbral"
-            background = shape(SURFACE, 14)
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-        }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(14) })
-        header.addView(text("SyncroUmbral", 26f, PRIMARY, true))
-        outer.addView(header)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ui.color(M.attr.colorSurfaceContainerHigh))
+                cornerRadius = ui.dp(12).toFloat()
+            }
+            setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
+        }, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginEnd = ui.dp(12) })
+        bar.addView(ui.text("SyncroUmbral", M.style.TextAppearance_Material3_TitleLarge, ui.primary).also {
+            ViewCompat.setAccessibilityHeading(it, true)
+        })
 
         val body = FrameLayout(this)
-        pages += scroll(buildHome())
-        pages += scroll(buildPermissions())
-        pages += scroll(buildSettings())
-        pages += scroll(buildInfo())
+        pages += ui.page(buildHome())
+        pages += ui.page(buildPermissions())
+        pages += ui.page(buildSettings())
+        pages += ui.page(buildInfo())
         for (p in pages) body.addView(p)
-        outer.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        // Barra inferior de secciones
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(SURFACE)
-            setPadding(dp(8), dp(6), dp(8), dp(18))
+        // Sin esto, el campo del código toma el foco al abrir.
+        val main = ui.column().apply { isFocusableInTouchMode = true }
+        main.addView(bar)
+        main.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        val root = LinearLayout(this).apply { orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+        if (wide) {
+            root.addView(nav, LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
+            root.addView(main, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        } else {
+            root.addView(main, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            root.addView(nav, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        PAGES.forEachIndexed { i, name ->
-            val t = text(name, 14f, MUTED, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(12), 0, dp(12))
-                setOnClickListener { show(i) }
-            }
-            navButtons += t
-            nav.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
-        }
-        outer.addView(nav)
-        setContentView(outer)
+        setContentView(root)
+        Appearance.systemBars(this)
         // Android 15 dibuja bajo las barras del sistema: los márgenes se calculan con las barras reales (y el recorte de la cámara).
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(outer) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(
                 androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout()
             )
-            header.setPadding(dp(20) + bars.left, bars.top + dp(16), dp(20) + bars.right, dp(8))
-            nav.setPadding(dp(8) + bars.left, dp(6), dp(8) + bars.right, bars.bottom + dp(8))
+            main.setPadding(if (wide) 0 else bars.left, bars.top, bars.right, 0)
+            if (wide) nav.setPadding(bars.left, bars.top, 0, bars.bottom) else nav.setPadding(bars.left, 0, bars.right, bars.bottom)
             insets
         }
-        outer.requestApplyInsets()
-        show(savedInstanceState?.getInt("page") ?: 0)
+        // La barra de navegación ya recibe sus márgenes arriba: que no los sume otra vez.
+        ViewCompat.setOnApplyWindowInsetsListener(nav) { _, insets -> insets }
+        root.requestApplyInsets()
+        val first = savedInstanceState?.getInt("page") ?: 0
+        nav.selectedItemId = PAGE_IDS[first]
+        show(first)
 
         if (store.hasPc) LinkService.start(this)
         // Primer arranque (o actualización desde una versión sin este aviso): se explica qué datos se usan antes de pedir nada.
-        if (!store.consent && savedInstanceState == null) withConsent { show(1) }
+        if (!store.consent && savedInstanceState == null) withConsent { goTo(1) }
         handleIntent(intent)
     }
 
-    private fun scroll(content: View) = ScrollView(this).apply {
-        isVerticalScrollBarEnabled = false
-        addView(content)
-    }
-
-    private fun column() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(8), dp(18), dp(20))
+    private fun goTo(i: Int) {
+        nav.selectedItemId = PAGE_IDS[i]
     }
 
     private fun show(i: Int) {
         page = i
         pages.forEachIndexed { n, v -> v.visibility = if (n == i) View.VISIBLE else View.GONE }
-        navButtons.forEachIndexed { n, t ->
-            t.setTextColor(if (n == i) ON_PRIMARY else MUTED)
-            t.background = if (n == i) shape(PRIMARY, 20) else null
-        }
     }
 
     // ------------------------------------------------------------------ Inicio
 
-    private fun buildHome(): View {
-        val c = column()
+    private fun buildHome(): LinearLayout {
+        val c = ui.column()
 
-        val conn = card()
-        connView = text("", 20f, TEXT, true)
-        connSub = text("", 14f, MUTED).apply { setPadding(0, dp(2), 0, 0) }
-        conn.addView(connView)
-        conn.addView(connSub)
-        c.addView(conn)
+        val conn = ui.card(c, padding = 20).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        statusBadge = ui.badgeIcon(R.drawable.ic_desktop, ui.color(M.attr.colorSurfaceContainerHighest), ui.muted, 72)
+        conn.addView(statusBadge)
+        connView = ui.text("", M.style.TextAppearance_Material3_HeadlineSmall).apply { gravity = Gravity.CENTER }
+        connView.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        connSub = ui.body("").apply { gravity = Gravity.CENTER }
+        conn.addView(connView, ui.lp(top = 12))
+        conn.addView(connSub, ui.lp(top = 4))
 
         // Avisos compactos: solo aparecen si hay algo que decir
-        permAlert = alertRow("Revisar") { show(1) }.also { permAlertText = it.getChildAt(0) as TextView }
-        c.addView(permAlert)
-        a11yAlert = alertRow("Entendido") {
+        alert(c, "Revisar") { goTo(1) }.let { permAlert = it.first; permAlertText = it.second }
+        alert(c, "Entendido") {
             store.dismissedA11y = accessibilityPackages().joinToString(",")
             render()
-        }.also { a11yText = it.getChildAt(0) as TextView }
-        c.addView(a11yAlert)
-        notifAlert = alertRow("Reactivar") {
+        }.let { a11yAlert = it.first; a11yText = it.second }
+        alert(c, "Reactivar") {
             NotifService.ensureBound(this)
             toast("Pidiendo a Android que reactive las notificaciones…")
-        }.also {
-            (it.getChildAt(0) as TextView).text =
+        }.let {
+            notifAlert = it.first
+            it.second.text =
                 "El lector de notificaciones está detenido: al PC no le llega ninguna. Si no se reactiva, quite y vuelva a dar el acceso a las notificaciones."
         }
-        c.addView(notifAlert)
-        batteryAlert = text("", 13f, WARN).apply {
-            background = shape(WARN_BG, 20)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            layoutParams = lp(bottom = 12)
-        }
-        c.addView(batteryAlert)
+        alert(c, null) {}.let { batteryAlert = it.first; batteryText = it.second }
 
         // Sin PC vinculado: vincular es lo único que importa
-        pairCard = card()
-        pairCard.addView(text("Vincular con el PC", 17f, TEXT, true))
-        pairCard.addView(text("En el PC: Móviles y ajustes, \"Generar código\". ¿No tienes SyncroUmbral en el PC? Mira la sección Info.", 13f, MUTED)
-            .apply { setPadding(0, dp(2), 0, dp(10)) })
-        addPairingControls(pairCard)
-        c.addView(pairCard)
+        val pair = ui.card(c)
+        pair.addView(ui.title("Vincular con el PC"))
+        pair.addView(ui.body("En el PC: Móviles y ajustes, \"Generar código\". ¿No tienes SyncroUmbral en el PC? Mira la sección Info."), ui.lp(top = 4, bottom = 12))
+        addPairingControls(pair)
+        pairCard = pair.parent as View
 
-        // Acciones rápidas (solo con el PC conectado)
-        quickCard = card()
-        quickCard.addView(text("Acciones rápidas", 17f, TEXT, true).apply { setPadding(0, 0, 0, dp(8)) })
-        quickCard.addView(pill("Enviar archivo al PC") { pickFiles() }, lp(bottom = 8))
-        quickCard.addView(pill("Enviar portapapeles al PC", filled = false) { sendClipboard() }, lp(bottom = 8))
-        quickCard.addView(pill("Bloquear SyncroUmbral en el PC", filled = false, color = BAD) { lockPc() }, lp(bottom = 8))
-        quickCard.addView(pill("Desbloquear SyncroUmbral en el PC", filled = false) { unlockPc() })
-        c.addView(quickCard)
+        // Acciones rápidas (solo con el PC conectado): dos por fila; una si la letra es muy grande o la pantalla, estrecha.
+        val quick = ui.column()
+        quick.addView(ui.section("Acciones rápidas"))
+        val oneColumn = resources.configuration.fontScale > 1.15f || resources.configuration.screenWidthDp < 340
+        val tiles = listOf(
+            tile(R.drawable.ic_upload, "Enviar archivo al PC", true) { pickFiles() },
+            tile(R.drawable.ic_clipboard, "Enviar portapapeles al PC", false) { sendClipboard() },
+            tile(R.drawable.ic_lock, "Bloquear SyncroUmbral en el PC", false) { lockPc() },
+            tile(R.drawable.ic_lock_open, "Desbloquear SyncroUmbral en el PC", false) { unlockPc() },
+        )
+        for (line in tiles.chunked(if (oneColumn) 1 else 2)) {
+            val row = ui.row().apply { isBaselineAligned = false }
+            line.forEachIndexed { n, t ->
+                row.addView(t, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { if (n > 0) marginStart = ui.dp(12) })
+            }
+            quick.addView(row, ui.lp(bottom = 12))
+        }
+        c.addView(quick)
+        quickCard = quick
         return c
     }
 
-    /** Fila de aviso: texto + botón corto a la derecha. */
-    private fun alertRow(button: String, onClick: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        background = shape(WARN_BG, 20)
-        setPadding(dp(16), dp(8), dp(8), dp(8))
-        layoutParams = lp(bottom = 12)
-        addView(text("", 13f, WARN), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(Button(context).apply {
-            text = button
-            isAllCaps = false
-            textSize = 13f
-            setTextColor(WARN)
-            background = null
-            minHeight = dp(40); minimumHeight = dp(40)
+    /** Botón grande de acción rápida: icono arriba y texto completo, sin recortes. */
+    private fun tile(icon: Int, label: String, main: Boolean, onClick: () -> Unit): View {
+        val card = com.google.android.material.card.MaterialCardView(this, null, M.attr.materialCardViewFilledStyle).apply {
+            radius = ui.dp(20).toFloat()
+            setCardBackgroundColor(ui.color(if (main) M.attr.colorPrimaryContainer else M.attr.colorSurfaceContainerHigh))
+            isClickable = true
+            isFocusable = true
             setOnClickListener { onClick() }
-        })
+        }
+        val fg = ui.color(if (main) M.attr.colorOnPrimaryContainer else M.attr.colorOnSurface)
+        val inner = ui.column().apply { setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16)); minimumHeight = ui.dp(104) }
+        inner.addView(ui.icon(icon, fg, 28))
+        inner.addView(ui.text(label, M.style.TextAppearance_Material3_TitleSmall, fg), ui.lp(top = 12))
+        card.addView(inner)
+        return card
+    }
+
+    /** Aviso: icono, texto y, si hay algo que hacer, un botón. Devuelve la tarjeta y su texto. */
+    private fun alert(parent: ViewGroup, button: String?, onClick: () -> Unit): Pair<View, TextView> {
+        val inner = ui.card(parent, padding = 12)
+        val card = inner.parent as com.google.android.material.card.MaterialCardView
+        card.setCardBackgroundColor(ui.res(R.color.su_warn_container))
+        val warn = ui.res(R.color.su_warn)
+        val line = ui.row()
+        line.addView(ui.icon(R.drawable.ic_warning, warn))
+        val message = ui.text("", M.style.TextAppearance_Material3_BodyMedium, warn).apply { setPadding(ui.dp(12), 0, ui.dp(4), 0) }
+        line.addView(message, ui.weight())
+        inner.addView(line)
+        if (button != null) {
+            val action = ui.button(button, Ui.Kind.TEXT) { onClick() }
+            action.setTextColor(warn)
+            // Al lado del texto si cabe; debajo con la letra grande.
+            if (resources.configuration.fontScale > 1.15f) inner.addView(action, ui.lp(width = WRAP_CONTENT).apply { gravity = Gravity.END })
+            else line.addView(action)
+        }
+        return card to message
     }
 
     private fun addPairingControls(target: LinearLayout) {
-        target.addView(pill("Escanear QR del PC") { scan() })
-        val manual = EditText(this).apply {
-            hint = "…o pega aquí el código de vinculación"
-            setHintTextColor(MUTED)
-            setTextColor(TEXT)
-            textSize = 13f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 2
-            background = shape(SURFACE2, 16)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-        }
-        target.addView(manual, lp(top = 10, bottom = 8))
-        target.addView(pill("Vincular con el código", filled = false) { pair(manual.text.toString().trim()) })
+        target.addView(ui.button("Escanear QR del PC", iconRes = R.drawable.ic_qr) { scan() }, ui.lp())
+        val (box, manual) = ui.field("…o pega aquí el código de vinculación", lines = 2)
+        manual.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        target.addView(box, ui.lp(top = 12, bottom = 8))
+        target.addView(ui.button("Vincular con el código", Ui.Kind.TONAL) { pair(manual.text.toString().trim()) }, ui.lp())
     }
 
     // ---------------------------------------------------------------- Permisos
 
-    private fun buildPermissions(): View {
-        val c = column()
-        val permCard = card()
-        permCard.addView(text("Permisos", 17f, TEXT, true))
-        permSummary = text("", 13f, MUTED).apply { setPadding(0, dp(2), 0, dp(6)) }
-        permCard.addView(permSummary)
-        wizardButton = pill("Configurar paso a paso") { startWizard() }
-        permCard.addView(wizardButton, lp(bottom = 4))
-        for (r in rows) permCard.addView(buildRow(r))
-        c.addView(permCard)
+    private fun buildPermissions(): LinearLayout {
+        val c = ui.column()
+        val head = ui.card(c)
+        head.addView(ui.title("Permisos"))
+        permSummary = ui.body("")
+        head.addView(permSummary, ui.lp(top = 4))
+        permProgress = LinearProgressIndicator(this).apply {
+            max = rows.size
+            trackCornerRadius = ui.dp(4)
+            trackThickness = ui.dp(8)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        head.addView(permProgress, ui.lp(top = 12))
+        wizardButton = ui.button("Configurar paso a paso", iconRes = R.drawable.ic_play) { startWizard() }
+        head.addView(wizardButton, ui.lp(top = 12))
+        for (r in rows) buildRow(c, r)
         return c
     }
 
@@ -450,7 +425,7 @@ class MainActivity : Activity() {
 
     /** No se cierra al tocar fuera ni con «atrás»: solo cuenta lo que el usuario elige con un botón. */
     private fun dialog(title: String, message: String) =
-        AlertDialog.Builder(this).setTitle(title).setMessage(message).setCancelable(false)
+        MaterialAlertDialogBuilder(this).setTitle(title).setMessage(message).setCancelable(false)
 
     /** Aviso destacado del permiso y, solo si se acepta, la petición a Android. */
     private fun disclose(r: PermRow, step: String?, onSkip: (() -> Unit)?) = withConsent {
@@ -540,28 +515,38 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun buildRow(r: PermRow): View {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = shape(SURFACE2, 18)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            layoutParams = lp(top = 8)
-        }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(text(r.title, 15f, TEXT, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        r.pill = text("", 12f, OK, true).apply { setPadding(dp(12), dp(4), dp(12), dp(4)) }
-        top.addView(r.pill)
-        box.addView(top)
-        box.addView(text(r.desc, 12f, MUTED).apply { setPadding(0, dp(2), 0, 0) })
-        r.button = pill("Permitir") { endWizard(); disclose(r, null, null) }
-        box.addView(r.button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(8) })
+    private fun permIcon(r: PermRow) = when (r.disclosure) {
+        Disclosures.FILES -> R.drawable.ic_folder
+        Disclosures.NOTIFICATIONS, Disclosures.APP_NOTICES -> R.drawable.ic_bell
+        Disclosures.ANSWER_CALLS, Disclosures.CALLS -> R.drawable.ic_phone
+        Disclosures.CONTACTS -> R.drawable.ic_person
+        Disclosures.SMS -> R.drawable.ic_sms
+        Disclosures.OVERLAY -> R.drawable.ic_layers
+        Disclosures.BATTERY -> R.drawable.ic_battery
+        else -> R.drawable.ic_play
+    }
+
+    private fun buildRow(parent: ViewGroup, r: PermRow) {
+        val box = ui.card(parent)
+        val line = ui.row().apply { gravity = Gravity.TOP }
+        line.addView(ui.badgeIcon(permIcon(r), ui.color(M.attr.colorSecondaryContainer), ui.color(M.attr.colorOnSecondaryContainer)))
+        val texts = ui.column().apply { setPadding(ui.dp(16), 0, 0, 0) }
+        texts.addView(ui.title(r.title))
+        texts.addView(ui.body(r.desc), ui.lp(top = 2))
+        line.addView(texts, ui.weight())
+        box.addView(line)
+
+        val actions = ui.row().apply { setPadding(ui.dp(56), ui.dp(4), 0, 0) }
+        r.status = ui.text("", M.style.TextAppearance_Material3_LabelLarge)
+        actions.addView(r.status, ui.weight(end = 8))
+        r.button = ui.button("Permitir", Ui.Kind.TONAL) { endWizard(); disclose(r, null, null) }
+        r.button.contentDescription = "Permitir: ${r.title}"
+        actions.addView(r.button)
         // Concedido: Android no deja que una app se quite permisos sola; se lleva a la pantalla donde se quita.
-        r.revoke = pill("Quitar", filled = false, color = MUTED) { confirmRevoke(r) }
+        r.revoke = ui.button("Quitar", Ui.Kind.TEXT) { confirmRevoke(r) }
         r.revoke.contentDescription = "Quitar el permiso: ${r.title}"
-        box.addView(r.revoke, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(8) })
-        return box
+        actions.addView(r.revoke)
+        box.addView(actions)
     }
 
     /** Antes de llevar a Android, se dice qué deja de funcionar y dónde. */
@@ -612,69 +597,106 @@ class MainActivity : Activity() {
 
     // ----------------------------------------------------------------- Ajustes
 
-    private fun buildSettings(): View {
-        val c = column()
+    private fun toggle(labels: List<String>, checked: Int, onPick: (Int) -> Unit): Pair<MaterialButtonToggleGroup, List<Int>> {
+        val group = MaterialButtonToggleGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        val ids = labels.map { label ->
+            val b = ui.button(label, Ui.Kind.OUTLINED) {}
+            b.setOnClickListener(null)
+            b.id = View.generateViewId()
+            b.setPadding(ui.dp(4), b.paddingTop, ui.dp(4), b.paddingBottom)
+            group.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            b.id
+        }
+        group.check(ids[checked])
+        group.addOnButtonCheckedListener { _, id, isChecked -> if (isChecked) onPick(ids.indexOf(id)) }
+        return group to ids
+    }
 
+    private fun switch(label: String, checked: Boolean, set: (Boolean) -> Unit) = MaterialSwitch(this).apply {
+        text = label
+        setTextAppearance(M.style.TextAppearance_Material3_TitleMedium)
+        setTextColor(ui.onSurface)
+        minHeight = ui.dp(48)
+        isChecked = checked
+        setOnCheckedChangeListener { _, on -> set(on) }
+    }
+
+    private fun buildSettings(): LinearLayout {
+        val c = ui.column()
+
+        c.addView(ui.section("Conexión"))
         // Modo de uso (se sincroniza con el PC)
-        val mode = card()
-        mode.addView(text("Modo de uso", 17f, TEXT, true))
-        val seg = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(6)) }
-        modeBasic = pill("Básico", filled = false) { chooseMode(false) }
-        modeAdvanced = pill("Avanzado", filled = false) { chooseMode(true) }
-        seg.addView(modeBasic, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
-        seg.addView(modeAdvanced, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        mode.addView(seg)
-        modeText = text("", 12f, MUTED)
+        val mode = ui.card(c)
+        mode.addView(ui.title("Modo de uso"))
+        val (group, ids) = toggle(listOf("Básico", "Avanzado"), if (store.advanced) 1 else 0) { chooseMode(it == 1) }
+        modeToggle = group
+        modeBasicId = ids[0]
+        modeAdvancedId = ids[1]
+        mode.addView(group, ui.lp(top = 8, bottom = 8))
+        modeText = ui.body("")
         mode.addView(modeText)
-        c.addView(mode)
-
-        // Privacidad de las notificaciones: se decide aquí, en el móvil.
-        val notif = card()
-        notif.addView(text("Notificaciones que van al PC", 17f, TEXT, true))
-        notif.addView(text("Elija qué apps se envían y con cuánto detalle. Lo excluido no sale del teléfono.", 12f, MUTED)
-            .apply { setPadding(0, dp(2), 0, dp(10)) })
-        notif.addView(pill("Elegir apps", filled = false) { startActivity(Intent(this, NotifPrivacyActivity::class.java)) })
-        c.addView(notif)
 
         // Conexión estable
-        val keepCard = card()
-        keepAliveSwitch = Switch(this).apply {
-            text = "Mantener la conexión con la pantalla apagada"
-            setTextColor(TEXT)
-            textSize = 14f
-            isChecked = store.keepAlive
-            setOnCheckedChangeListener { _, on ->
-                store.keepAlive = on
-                if (!on) KeepAlive.release()
-            }
+        val keep = ui.card(c)
+        keepAliveSwitch = switch("Mantener la conexión con la pantalla apagada", store.keepAlive) { on ->
+            store.keepAlive = on
+            if (!on) KeepAlive.release()
         }
-        keepCard.addView(keepAliveSwitch)
-        keepCard.addView(text("Evita que el PC se bloquee y desbloquee solo cuando el móvil duerme. Gasta algo de batería.", 12f, MUTED)
-            .apply { setPadding(0, dp(4), 0, 0) })
-        c.addView(keepCard)
+        keep.addView(keepAliveSwitch, ui.lp())
+        keep.addView(ui.body("Evita que el PC se bloquee y desbloquee solo cuando el móvil duerme. Gasta algo de batería."), ui.lp(top = 4))
 
         // Dispositivo vinculado
-        val linked = card()
-        linked.addView(text("PC vinculado", 17f, TEXT, true))
-        linkedText = text("", 13f, MUTED).apply { setPadding(0, dp(2), 0, dp(10)) }
-        linked.addView(linkedText)
-        unpairButton = pill("Desvincular", filled = false, color = BAD) { unpair() }
-        linked.addView(unpairButton, lp(bottom = 8))
-        linked.addView(text("Vincular otro PC", 14f, TEXT, true).apply { setPadding(0, dp(8), 0, dp(6)) })
-        addPairingControls(linked)
-        c.addView(linked)
+        val linked = ui.card(c)
+        linked.addView(ui.title("PC vinculado"))
+        linkedText = ui.body("")
+        linked.addView(linkedText, ui.lp(top = 4, bottom = 8))
+        otherPcButton = ui.button("Vincular otro PC", Ui.Kind.TONAL, R.drawable.ic_qr) { showOtherPc = !showOtherPc; render() }
+        linked.addView(otherPcButton, ui.lp())
+        unpairButton = ui.button("Desvincular", Ui.Kind.DANGER) { confirmUnpair() }
+        linked.addView(unpairButton, ui.lp(top = 8))
+        val other = ui.column()
+        addPairingControls(other)
+        otherPc = other
+        linked.addView(other, ui.lp(top = 12))
 
-        // Pruebas
-        val tests = card()
-        tests.addView(text("Pruebas", 17f, TEXT, true))
-        tests.addView(text("Publica una notificación de prueba en este móvil para ver cómo llega al PC.", 12f, MUTED)
-            .apply { setPadding(0, dp(2), 0, dp(10)) })
-        tests.addView(pill("Enviar notificación de prueba", filled = false) { TestNotification.post(this) })
-        c.addView(tests)
+        c.addView(ui.section("Privacidad"))
+        // Privacidad de las notificaciones: se decide aquí, en el móvil.
+        val notif = ui.card(c, onClick = { startActivity(Intent(this, NotifPrivacyActivity::class.java)) })
+        notif.addView(ui.listRow(R.drawable.ic_bell, "Notificaciones que van al PC",
+            "Elija qué apps se envían y con cuánto detalle. Lo excluido no sale del teléfono."))
+
+        c.addView(ui.section("Apariencia"))
+        val look = ui.card(c)
+        look.addView(ui.title("Tema"))
+        val (themes, _) = toggle(listOf("Sistema", "Claro", "Oscuro"), appearance.mode) {
+            appearance.mode = it
+            AppCompatDelegate.setDefaultNightMode(appearance.nightMode)
+        }
+        look.addView(themes, ui.lp(top = 8))
+        if (DynamicColors.isDynamicColorAvailable()) {
+            look.addView(switch("Colores de tu fondo de pantalla", appearance.wallpaperColors) {
+                appearance.wallpaperColors = it
+                recreate()
+            }, ui.lp(top = 8))
+        }
+
+        c.addView(ui.section("Pruebas"))
+        val tests = ui.card(c, onClick = { TestNotification.post(this) })
+        tests.addView(ui.listRow(R.drawable.ic_play, "Enviar notificación de prueba",
+            "Publica una notificación de prueba en este móvil para ver cómo llega al PC.", trailing = 0))
         return c
     }
 
+    private fun confirmUnpair() {
+        dialog("¿Desvincular ${store.pcName}?",
+            "Este móvil deja de conectarse con ese PC. Para volver a usarlo tendrá que escanear de nuevo su código QR.")
+            .setPositiveButton("Desvincular") { _, _ -> unpair(); render() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun chooseMode(advanced: Boolean) {
+        if (advanced == store.advanced) return
         // El modo no quita permisos; lo que da control del teléfono es la depuración, que solo se apaga en Android.
         if (!advanced && store.advanced) {
             dialog(
@@ -694,76 +716,89 @@ class MainActivity : Activity() {
 
     // -------------------------------------------------------------------- Info
 
-    private fun buildInfo(): View {
-        val c = column()
-        val what = card()
-        what.addView(text("Qué es SyncroUmbral", 17f, TEXT, true))
-        what.addView(text(
-            "Este móvil es la llave de SyncroUmbral en el PC: mientras esté en su red, la aplicación se mantiene abierta; si se " +
-                "aleja, se bloquea (y, si lo activa en el PC, también Windows, que se abre con su clave). Además muestra en el PC " +
-                "sus notificaciones (con respuesta), contesta llamadas, comparte archivos y portapapeles y deja ver los archivos del móvil.",
-            13f, MUTED
-        ).apply { setPadding(0, dp(4), 0, 0) })
-        c.addView(what)
+    /** Tarjeta que se abre y se cierra, para que la información no sea una pared de texto. */
+    private fun topic(parent: ViewGroup, icon: Int, title: String, open: Boolean = false, fill: (LinearLayout) -> Unit) {
+        val card = ui.card(parent)
+        val content = ui.column()
+        val header = ui.listRow(icon, title, null, trailing = R.drawable.ic_expand)
+        val arrow = header.getChildAt(header.childCount - 1)
+        fun set(visible: Boolean) {
+            content.visibility = if (visible) View.VISIBLE else View.GONE
+            arrow.rotation = if (visible) 180f else 0f
+            ViewCompat.setStateDescription(header, if (visible) "Abierto" else "Cerrado")
+        }
+        header.isClickable = true
+        header.isFocusable = true
+        val ripple = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+        header.setBackgroundResource(ripple.resourceId)
+        header.setOnClickListener { set(content.visibility != View.VISIBLE) }
+        set(open)
+        card.addView(header)
+        fill(content)
+        card.addView(content, ui.lp(top = 8))
+    }
 
-        val privacy = card()
-        privacy.addView(text("Privacidad", 17f, TEXT, true))
-        privacy.addView(text("Todo va cifrado por su red local, solo a su PC. Sin servidores, cuentas ni telemetría.", 13f, MUTED)
-            .apply { setPadding(0, dp(4), 0, dp(10)) })
-        privacy.addView(pill("Política de privacidad", filled = false) { openPrivacy() }, lp(bottom = 8))
-        privacy.addView(pill("Qué datos usa la app", filled = false) {
-            dialog("Qué datos usa SyncroUmbral", Disclosures.GENERAL).setPositiveButton("Entendido", null).show()
-        })
-        c.addView(privacy)
+    private fun buildInfo(): LinearLayout {
+        val c = ui.column()
+        topic(c, R.drawable.ic_info, "Qué es SyncroUmbral", open = true) {
+            it.addView(ui.body(
+                "Este móvil es la llave de SyncroUmbral en el PC: mientras esté en su red, la aplicación se mantiene abierta; si se " +
+                    "aleja, se bloquea (y, si lo activa en el PC, también Windows, que se abre con su clave). Además muestra en el PC " +
+                    "sus notificaciones (con respuesta), contesta llamadas, comparte archivos y portapapeles y deja ver los archivos del móvil."
+            ))
+        }
 
-        val download = card()
-        download.addView(text("Instalar el programa del PC", 17f, TEXT, true))
-        download.addView(text(
-            "Necesita la parte de Windows (10 u 11, 64 bits). Descargue el instalador desde la página del proyecto:\n$SITE\n\n" +
-                "1. Instálelo en el PC y ábralo (se queda en la bandeja y arranca con Windows).\n" +
-                "2. Cree la clave de respaldo.\n" +
-                "3. En «Móviles y ajustes» pulse «Generar código».\n" +
-                "4. Aquí, en Inicio, pulse «Escanear QR del PC» y confirme que la huella coincide.",
-            13f, MUTED
-        ).apply { setPadding(0, dp(4), 0, dp(10)) })
-        download.addView(pill("Copiar enlace de la página", filled = false) {
-            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("SyncroUmbral", SITE))
-            toast("Enlace copiado")
-        })
-        c.addView(download)
+        topic(c, R.drawable.ic_shield, "Privacidad", open = true) {
+            it.addView(ui.body("Todo va cifrado por su red local, solo a su PC. Sin servidores, cuentas ni telemetría."), ui.lp(bottom = 12))
+            it.addView(ui.button("Política de privacidad", Ui.Kind.TONAL) { openPrivacy() }, ui.lp(bottom = 8))
+            it.addView(ui.button("Qué datos usa la app", Ui.Kind.OUTLINED) {
+                dialog("Qué datos usa SyncroUmbral", Disclosures.GENERAL).setPositiveButton("Entendido", null).show()
+            }, ui.lp())
+        }
 
-        val basic = card()
-        basic.addView(text("Modo básico: lo mínimo", 17f, TEXT, true))
-        basic.addView(text(
-            "1. Esta app en el móvil (Android 8 o superior) y SyncroUmbral en el PC (Windows 10 u 11).\n" +
-                "2. Los dos en la misma red WiFi (las redes de invitados suelen impedirlo).\n" +
-                "3. Vincular con el código QR del PC.\n\n" +
-                "No hace falta activar la depuración ni instalar nada más.\n\n" +
-                "Adicional, según lo que quiera usar (pestaña Permisos, «Configurar paso a paso»): archivos, notificaciones, llamadas, " +
-                "contactos, SMS, mostrar sobre otras apps, uso en segundo plano y, en Xiaomi, «Inicio automático».",
-            13f, MUTED
-        ).apply { setPadding(0, dp(4), 0, 0) })
-        c.addView(basic)
+        topic(c, R.drawable.ic_desktop, "Instalar el programa del PC") {
+            it.addView(ui.body(
+                "Necesita la parte de Windows (10 u 11, 64 bits). Descargue el instalador desde la página del proyecto:\n$SITE\n\n" +
+                    "1. Instálelo en el PC y ábralo (se queda en la bandeja y arranca con Windows).\n" +
+                    "2. Cree la clave de respaldo.\n" +
+                    "3. En «Móviles y ajustes» pulse «Generar código».\n" +
+                    "4. Aquí, en Inicio, pulse «Escanear QR del PC» y confirme que la huella coincide."
+            ), ui.lp(bottom = 12))
+            it.addView(ui.button("Copiar enlace de la página", Ui.Kind.TONAL) {
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("SyncroUmbral", SITE))
+                toast("Enlace copiado")
+            }, ui.lp())
+        }
 
-        val full = card()
-        full.addView(text("Modo avanzado: además", 17f, TEXT, true))
-        full.addView(text(
-            "Sirve para abrir las apps del móvil en ventanas del PC y detenerlas, borrar sus datos, desinstalarlas o extraer su APK.\n\n" +
-                "En el PC: en «Móviles y ajustes», tarjeta «Modo completo», pulse «Instalar adb» e «Instalar scrcpy».\n\n" +
-                "En el móvil: active las Opciones de desarrollador (Ajustes, Acerca del teléfono, toque 7 veces «Número de compilación»; " +
-                "en Xiaomi, «Versión de HyperOS»).\n\n" +
-                "Con cable: active «Depuración USB» (en Xiaomi también «Instalar vía USB»), conecte el cable y acepte el aviso.\n\n" +
-                "Sin cable: active «Depuración inalámbrica», toque «Vincular dispositivo con código», deje esa pantalla abierta y en el PC " +
-                "pulse «Buscar el móvil», escriba el código y pulse «Emparejar».\n\n" +
-                "Ojo: la depuración da al PC emparejado control total del móvil y algunas apps de bancos no abren con ella. " +
-                "Actívela solo cuando la necesite.",
-            13f, MUTED
-        ).apply { setPadding(0, dp(4), 0, dp(10)) })
-        full.addView(pill("Abrir Opciones de desarrollador", filled = false) { openDeveloperOptions() })
-        c.addView(full)
+        topic(c, R.drawable.ic_check, "Modo básico: lo mínimo") {
+            it.addView(ui.body(
+                "1. Esta app en el móvil (Android 8 o superior) y SyncroUmbral en el PC (Windows 10 u 11).\n" +
+                    "2. Los dos en la misma red WiFi (las redes de invitados suelen impedirlo).\n" +
+                    "3. Vincular con el código QR del PC.\n\n" +
+                    "No hace falta activar la depuración ni instalar nada más.\n\n" +
+                    "Adicional, según lo que quiera usar (pestaña Permisos, «Configurar paso a paso»): archivos, notificaciones, llamadas, " +
+                    "contactos, SMS, mostrar sobre otras apps, uso en segundo plano y, en Xiaomi, «Inicio automático»."
+            ))
+        }
+
+        topic(c, R.drawable.ic_tune, "Modo avanzado: además") {
+            it.addView(ui.body(
+                "Sirve para abrir las apps del móvil en ventanas del PC y detenerlas, borrar sus datos, desinstalarlas o extraer su APK.\n\n" +
+                    "En el PC: en «Móviles y ajustes», tarjeta «Modo completo», pulse «Instalar adb» e «Instalar scrcpy».\n\n" +
+                    "En el móvil: active las Opciones de desarrollador (Ajustes, Acerca del teléfono, toque 7 veces «Número de compilación»; " +
+                    "en Xiaomi, «Versión de HyperOS»).\n\n" +
+                    "Con cable: active «Depuración USB» (en Xiaomi también «Instalar vía USB»), conecte el cable y acepte el aviso.\n\n" +
+                    "Sin cable: active «Depuración inalámbrica», toque «Vincular dispositivo con código», deje esa pantalla abierta y en el PC " +
+                    "pulse «Buscar el móvil», escriba el código y pulse «Emparejar».\n\n" +
+                    "Ojo: la depuración da al PC emparejado control total del móvil y algunas apps de bancos no abren con ella. " +
+                    "Actívela solo cuando la necesite."
+            ), ui.lp(bottom = 12))
+            it.addView(ui.button("Abrir Opciones de desarrollador", Ui.Kind.OUTLINED) { openDeveloperOptions() }, ui.lp())
+        }
 
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
-        c.addView(text("SyncroUmbral $version · SyncroApp", 12f, MUTED).apply { setPadding(dp(6), dp(4), 0, 0) })
+        c.addView(ui.body("SyncroUmbral $version · SyncroApp").apply { gravity = Gravity.CENTER })
         return c
     }
 
@@ -816,7 +851,7 @@ class MainActivity : Activity() {
 
     private fun lockPc() {
         if (Link.ws == null) { toast("Sin conexión con el PC"); return }
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Bloquear SyncroUmbral")
             .setMessage("La aplicación SyncroUmbral del PC se bloquea y solo abre con la clave de respaldo. No bloquea Windows.")
             .setPositiveButton("Bloquear") { _, _ ->
@@ -877,39 +912,52 @@ class MainActivity : Activity() {
             connected -> "Conectado a ${store.pcName}"
             else -> "Buscando a ${store.pcName}…"
         }
-        connView.setTextColor(if (store.hasPc && connected) OK else TEXT)
+        connView.setTextColor(if (store.hasPc && connected) ui.res(R.color.su_ok) else ui.onSurface)
         // Conectado ya lo dice el título; el subtítulo solo aporta cuando algo falta o está en curso.
         connSub.text = when {
             !store.hasPc -> "Escanea el QR del PC para empezar."
             connected -> "SyncroUmbral en el PC se mantiene abierta mientras el móvil esté en la red."
             else -> "${Status.text}${if (store.paired) "" else "  ·  pendiente de confirmar"}"
         }
+        val searching = store.hasPc && !connected
+        val linkedNow = store.hasPc && connected
+        ui.tint(
+            statusBadge,
+            if (!store.hasPc) R.drawable.ic_qr else if (connected) R.drawable.ic_check else R.drawable.ic_desktop,
+            if (linkedNow) ui.res(R.color.su_ok_container)
+            else ui.color(if (searching) M.attr.colorSecondaryContainer else M.attr.colorSurfaceContainerHighest),
+            if (linkedNow) ui.res(R.color.su_ok)
+            else ui.color(if (searching) M.attr.colorOnSecondaryContainer else M.attr.colorOnSurfaceVariant),
+        )
         pairCard.visibility = if (store.hasPc) View.GONE else View.VISIBLE
-        quickCard.visibility = if (store.hasPc && connected) View.VISIBLE else View.GONE
+        quickCard.visibility = if (linkedNow) View.VISIBLE else View.GONE
         unpairButton.visibility = if (store.hasPc) View.VISIBLE else View.GONE
+        otherPcButton.visibility = if (store.hasPc) View.VISIBLE else View.GONE
+        otherPc.visibility = if (!store.hasPc || showOtherPc) View.VISIBLE else View.GONE
         linkedText.text = if (store.hasPc) "${store.pcName}  ·  huella ${store.fingerprint.take(12).chunked(4).joinToString("-")}" else "Ninguno."
 
         var done = 0
         for (r in rows) {
             val ok = r.granted()
             if (ok) done++
-            r.pill.text = if (ok) "Permitido" else "Falta"
-            r.pill.setTextColor(if (ok) OK else BAD)
-            r.pill.background = shape(if (ok) OK_BG else BAD_BG, 14)
+            r.status.text = if (ok) "Permitido" else "Falta"
+            r.status.setTextColor(if (ok) ui.res(R.color.su_ok) else ui.danger)
             r.button.visibility = if (ok) View.GONE else View.VISIBLE
             r.revoke.visibility = if (ok) View.VISIBLE else View.GONE
         }
         val missing = rows.size - done
         permSummary.text = if (missing == 0) "Todos los permisos concedidos. Puedes quitar cualquiera con «Quitar»." else "$done de ${rows.size} concedidos. Pulsa \"Permitir\" en los que faltan."
-        permSummary.setTextColor(if (missing == 0) OK else MUTED)
+        permSummary.setTextColor(if (missing == 0) ui.res(R.color.su_ok) else ui.muted)
+        permProgress.progress = done
         wizardButton.visibility = if (missing == 0) View.GONE else View.VISIBLE
-        navButtons[1].text = if (missing == 0) "Permisos" else "Permisos ($missing)"
+        if (missing == 0) nav.removeBadge(R.id.nav_permissions)
+        else nav.getOrCreateBadge(R.id.nav_permissions).number = missing
         permAlert.visibility = if (missing == 0) View.GONE else View.VISIBLE
         permAlertText.text = if (missing == 1) "Falta 1 permiso." else "Faltan $missing permisos."
 
         if (keepAliveSwitch.isChecked != store.keepAlive) keepAliveSwitch.isChecked = store.keepAlive
-        styleSeg(modeBasic, !store.advanced)
-        styleSeg(modeAdvanced, store.advanced)
+        val wanted = if (store.advanced) modeAdvancedId else modeBasicId
+        if (modeToggle.checkedButtonId != wanted) modeToggle.check(wanted)
         modeText.text = if (store.advanced)
             "Avanzado: además abre apps del móvil en el PC y permite detenerlas (necesita depuración USB o inalámbrica)."
         else "Básico: todo funciona sin depuración. Las acciones con adb en el PC están apagadas."
@@ -930,7 +978,7 @@ class MainActivity : Activity() {
 
         val battery = batteryWarning()
         batteryAlert.visibility = if (battery.isEmpty()) View.GONE else View.VISIBLE
-        batteryAlert.text = battery
+        batteryText.text = battery
         val a11y = accessibilityPackages()
         val show = a11y.isNotEmpty() && a11y.joinToString(",") != store.dismissedA11y
         a11yAlert.visibility = if (show) View.VISIBLE else View.GONE
@@ -976,7 +1024,7 @@ class MainActivity : Activity() {
             toast("Código inválido")
             return
         }
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Vincular con este PC")
             .setMessage(
                 "Nombre: ${p.name}\nDirección: ${p.hosts.joinToString(", ")}\nHuella: ${p.shortFp}\n\n" +
@@ -988,7 +1036,8 @@ class MainActivity : Activity() {
                 LinkService.stop(this)
                 LinkService.start(this)
                 toast("Vinculando con ${store.pcName}…")
-                show(0)
+                showOtherPc = false
+                goTo(0)
             }
             .setNegativeButton("Cancelar", null)
             .show()

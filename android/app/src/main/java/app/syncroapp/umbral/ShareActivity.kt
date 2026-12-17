@@ -1,6 +1,5 @@
 package app.syncroapp.umbral
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,13 +9,14 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 
 /**
  * Destino del menú "Compartir" de Android: envía texto o archivos al PC. Se mantiene abierta (sin interfaz)
  * hasta terminar, porque Android solo concede lectura de los archivos mientras esta pantalla vive.
  */
-class ShareActivity : Activity() {
+class ShareActivity : AppCompatActivity() {
     private val ui = Handler(Looper.getMainLooper())
 
     /** Máximo por archivo (el PC aplica el mismo límite). */
@@ -27,6 +27,7 @@ class ShareActivity : Activity() {
      * le muestra al usuario qué se va a mandar y a dónde, y solo se envía si lo acepta.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.beforeCreate(this)
         super.onCreate(savedInstanceState)
         val intent = intent
         if (Link.ws == null) {

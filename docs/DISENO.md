@@ -1,4 +1,6 @@
-# Diseño de la aplicación de PC
+# Diseño de SyncroUmbral
+
+## Aplicación de PC
 
 Material 3 adaptado a ratón y teclado, con los colores de siempre de SyncroUmbral.
 
@@ -52,3 +54,27 @@ No medido: memoria y CPU de la aplicación instalada, arranque y GPU (no usa: di
 - Los campos de texto y las barras de desplazamiento son los de la biblioteca de Slint.
 
 Capturas de antes y después (datos inventados): carpeta `diseno/`.
+
+## App de Android
+
+Kotlin con vistas, como antes, y los componentes Material 3 oficiales (`com.google.android.material`, Apache-2.0). Los textos no cambian; los nuevos son los de encabezados, apariencia y la confirmación al desvincular.
+
+| Archivo | Contenido |
+|---|---|
+| `res/values*/colors.xml`, `styles.xml` | Colores por función (claro y oscuro) |
+| `Ui.kt` | Tarjetas, filas, botones, campos y ancho máximo |
+| `Appearance.kt` | Tema (Sistema, Claro, Oscuro; oscuro por defecto) y colores del fondo (Android 12+) |
+| `ShotsTest.kt`, `AppearanceTest.kt` | Capturas en memoria; tema guardado, confirmación y contraste 4,5:1 |
+
+- Navegación abajo en el teléfono y lateral desde 600 dp (tableta o apaisado); contenido de 640 dp como máximo.
+- Acciones rápidas en dos columnas; una con letra grande o pantalla estrecha.
+- Información en tarjetas que se abren y cierran.
+
+```powershell
+cd android; $env:SHOTS_DIR = "$env:TEMP\su-android"; .\gradlew testDebugUnitTest --tests "*ShotsTest"
+```
+
+Comprobado el 2026-12-17: 53 pruebas; capturas en claro y oscuro, 360 dp con letra al 150 %, apaisado y tableta. Mismos permisos y misma firma que la 0.9.3. El APK de producción pasa de 0,5 a 2,3 MB.
+
+**Sin probar en un teléfono** (este PC no puede arrancar el emulador): el APK reducido con R8, los colores del fondo de pantalla, TalkBack, el giro y el lector de QR con el tema nuevo. Falta regenerar el SBOM de Android antes de publicar.
+
