@@ -76,5 +76,6 @@ cd android; $env:SHOTS_DIR = "$env:TEMP\su-android"; .\gradlew testDebugUnitTest
 
 Comprobado el 2026-12-17: 53 pruebas; capturas en claro y oscuro, 360 dp con letra al 150 %, apaisado y tableta. Mismos permisos y misma firma que la 0.9.3. El APK de producción pasa de 0,5 a 2,3 MB.
 
-**Sin probar en un teléfono** (este PC no puede arrancar el emulador): el APK reducido con R8, los colores del fondo de pantalla, TalkBack, el giro y el lector de QR con el tema nuevo. Falta regenerar el SBOM de Android antes de publicar.
+En un Pixel 9 Pro (2026-12-17): el APK de producción reducido con R8 se instaló encima de la 0.9.3, conservó la vinculación y los permisos, conectó con el PC y las cuatro pestañas se ven bien en oscuro, sin fallos en el registro.
 
+**Sin probar en el teléfono:** tema claro, colores del fondo de pantalla, TalkBack, el giro, el lector de QR con el tema nuevo, la hoja de compartir y la lista de apps. Falta regenerar el SBOM de Android antes de publicar.
