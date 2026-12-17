@@ -50,6 +50,8 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Las capturas (ShotsTest) dibujan muchas pantallas: con la memoria por defecto el proceso de pruebas se queda sin ella.
+        unitTests.all { it.maxHeapSize = "2g" }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -66,6 +68,8 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
     implementation("androidx.core:core-ktx:1.15.0")
+    // Componentes Material 3 oficiales (Apache-2.0): botones, navegación, diálogos, temas claro/oscuro y colores del fondo.
+    implementation("com.google.android.material:material:1.13.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Lector de QR dentro de la propia app (Apache-2.0): sin servicios de Google ni telemetría.
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")

@@ -1,14 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Paleta de la app; los diálogos del sistema (avisos y confirmaciones) la usan también. -->
-    <style name="Umbral" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#FF4FD8EB</item>
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:alertDialogTheme">@style/UmbralDialog</item>
+    <!-- Material 3 con los colores de SyncroUmbral. Claro y oscuro salen de values/ y values-night/. -->
+    <style name="Umbral" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/su_primary</item>
+        <item name="colorOnPrimary">@color/su_on_primary</item>
+        <item name="colorPrimaryContainer">@color/su_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/su_on_primary_container</item>
+        <item name="colorSecondary">@color/su_secondary</item>
+        <item name="colorOnSecondary">@color/su_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/su_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/su_on_secondary_container</item>
+        <item name="android:colorBackground">@color/su_surface</item>
+        <item name="colorOnBackground">@color/su_on_surface</item>
+        <item name="colorSurface">@color/su_surface</item>
+        <item name="colorOnSurface">@color/su_on_surface</item>
+        <item name="colorSurfaceVariant">@color/su_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/su_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/su_surface_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/su_surface_low</item>
+        <item name="colorSurfaceContainer">@color/su_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/su_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/su_surface_highest</item>
+        <item name="colorOutline">@color/su_outline</item>
+        <item name="colorOutlineVariant">@color/su_outline_variant</item>
+        <item name="colorError">@color/su_error</item>
+        <item name="colorOnError">@color/su_on_error</item>
+        <item name="colorErrorContainer">@color/su_error_container</item>
+        <item name="colorOnErrorContainer">@color/su_on_error_container</item>
+        <item name="android:windowBackground">@color/su_surface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <style name="UmbralDialog" parent="@android:style/Theme.Material.Dialog.Alert">
-        <item name="android:windowBackground">@drawable/dialog_bg</item>
-        <item name="android:colorAccent">#FF4FD8EB</item>
-        <item name="android:textColorPrimary">#FFDEE3E5</item>
+    <!-- «Compartir»: solo se ve la hoja inferior, sobre la app desde la que se comparte. -->
+    <style name="Umbral.Translucent">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
     </style>
 </resources>

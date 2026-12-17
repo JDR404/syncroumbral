@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="su_primary">#006874</color>
+    <color name="su_on_primary">#FFFFFF</color>
+    <color name="su_primary_container">#97F0FF</color>
+    <color name="su_on_primary_container">#001F24</color>
+    <color name="su_secondary">#4A6367</color>
+    <color name="su_on_secondary">#FFFFFF</color>
+    <color name="su_secondary_container">#CDE7EC</color>
+    <color name="su_on_secondary_container">#051F23</color>
+    <color name="su_surface">#F5FAFB</color>
+    <color name="su_on_surface">#171D1E</color>
+    <color name="su_surface_variant">#DBE4E6</color>
+    <color name="su_on_surface_variant">#3F484A</color>
+    <color name="su_surface_lowest">#FFFFFF</color>
+    <color name="su_surface_low">#EFF4F5</color>
+    <color name="su_surface_container">#E9EFF0</color>
+    <color name="su_surface_high">#E3E9EA</color>
+    <color name="su_surface_highest">#DEE3E5</color>
+    <color name="su_outline">#6F797A</color>
+    <color name="su_outline_variant">#BFC8CA</color>
+    <color name="su_error">#BA1A1A</color>
+    <color name="su_on_error">#FFFFFF</color>
+    <color name="su_error_container">#FFDAD6</color>
+    <color name="su_on_error_container">#410002</color>
+    <color name="su_ok">#14521C</color>
+    <color name="su_ok_container">#CFF2CB</color>
+    <color name="su_warn">#5A3300</color>
+    <color name="su_warn_container">#FFE3C0</color>
+</resources>
