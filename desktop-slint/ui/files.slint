@@ -1,0 +1,386 @@
+// Explorador de archivos: PC a la izquierda, móvil a la derecha, con separador arrastrable.
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Theme, Tip } from "theme.slint";
+import { Icons, Icon, FileItem } from "common.slint";
+import { Button, IconButton, Kind, Field, Heading, Hint, EmptyState } from "widgets.slint";
+
+component Check inherits Rectangle {
+    in property <bool> checked;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: root.checked ? Theme.primary : transparent;
+    border-width: root.checked ? 0px : 2px;
+    border-color: Theme.muted;
+    if root.checked: Icon { d: Icons.check; tint: Theme.on-primary; x: 2px; y: 2px; width: 16px; height: 16px; }
+}
+
+component FileRow inherits Rectangle {
+    in property <FileItem> item;
+    in property <bool> show-meta: true;
+    callback toggled();
+    callback opened();
+    height: Theme.row;
+    border-radius: 12px;
+    background: item.selected ? Theme.container : touch.has-hover ? Theme.surface2 : transparent;
+    accessible-role: list-item;
+    accessible-label: item.name;
+    accessible-action-default => { if item.dir { root.opened(); } else { root.toggled(); } }
+    // Una carpeta se abre con un clic; un archivo se marca. La casilla marca cualquiera de los dos.
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { if item.dir { root.opened(); } else { root.toggled(); } }
+        double-clicked => { root.opened(); }
+        changed has-hover => {
+            if self.has-hover && name.width < name.natural {
+                Tip.text = item.name;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y + root.height;
+            } else {
+                Tip.text = "";
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 20px;
+        spacing: 12px;
+        Rectangle {
+            width: 24px;
+            Check { checked: item.selected; y: (parent.height - self.height) / 2; x: 2px; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.toggled(); } }
+        }
+        Rectangle {
+            width: 32px;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 8px;
+                background: item.has-thumb ? Theme.surface3 : transparent;
+                clip: true;
+                if item.has-thumb: Image { source: item.thumb; width: parent.width; height: parent.height; image-fit: cover; }
+                if !item.has-thumb: Icon {
+                    d: item.dir ? Icons.folder : item.kind == 2 ? Icons.play : item.kind == 1 ? Icons.image : Icons.file;
+                    tint: item.dir ? Theme.folder : Theme.muted;
+                    x: 5px;
+                    y: 5px;
+                    width: 22px;
+                    height: 22px;
+                }
+            }
+        }
+        name := Text {
+            property <length> natural: probe.preferred-width;
+            text: item.name;
+            color: item.selected ? Theme.on-container : Theme.text;
+            font-size: Theme.t-body;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            probe := Text { x: 0px; width: 0px; text: item.name; font-size: Theme.t-body; visible: false; }
+        }
+        if root.show-meta && item.meta != "": Text {
+            text: item.meta;
+            color: item.selected ? Theme.on-container : Theme.muted;
+            font-size: Theme.t-meta;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+    }
+}
+
+component FileTile inherits Rectangle {
+    in property <FileItem> item;
+    callback toggled();
+    callback opened();
+    border-radius: 12px;
+    background: item.selected ? Theme.container : Theme.surface2;
+    border-width: item.selected ? 2px : 0px;
+    border-color: Theme.primary;
+    accessible-role: list-item;
+    accessible-label: item.name;
+    VerticalLayout {
+        padding: 6px;
+        spacing: 4px;
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: 8px;
+            clip: true;
+            if item.has-thumb: Image { source: item.thumb; width: parent.width; height: parent.height; image-fit: cover; }
+            if !item.has-thumb: Icon {
+                d: item.dir ? Icons.folder : item.kind == 2 ? Icons.play : item.kind == 1 ? Icons.image : Icons.file;
+                tint: item.dir ? Theme.folder : Theme.muted;
+                width: 40px;
+                height: 40px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+        Text { text: item.name; color: item.selected ? Theme.on-container : Theme.text; font-size: Theme.t-meta; overflow: elide; horizontal-alignment: center; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { if item.dir { root.opened(); } else { root.toggled(); } }
+        double-clicked => { root.opened(); }
+        changed has-hover => {
+            if self.has-hover {
+                Tip.text = item.meta == "" ? item.name : item.name + " · " + item.meta;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y + root.height;
+            } else {
+                Tip.text = "";
+            }
+        }
+    }
+    if touch.has-hover || item.selected: Rectangle {
+        x: 10px;
+        y: 10px;
+        width: 22px;
+        height: 22px;
+        border-radius: 8px;
+        background: Theme.surface;
+        Check { checked: item.selected; x: 1px; y: 1px; }
+        TouchArea { mouse-cursor: pointer; clicked => { root.toggled(); } }
+    }
+}
+
+export component Pane inherits Rectangle {
+    in property <string> title;
+    in property <string> path;
+    in property <[FileItem]> files;
+    in property <string> footer;
+    in property <string> message;
+    in property <string> action;
+    in property <string> action-icon;
+    in property <string> destination;
+    in property <Kind> action-kind: Kind.filled;
+    in-out property <bool> grid: false;
+    in-out property <string> filter-text;
+    callback toggled(int);
+    callback opened(int);
+    callback up();
+    callback refresh();
+    callback filter(string);
+    callback select-all();
+    callback run();
+
+    property <length> inner: self.width - 16px;
+    property <int> cols: Math.max(1, Math.floor(root.inner / 128px));
+    property <length> cell: (root.inner - 12px) / root.cols;
+
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+    min-width: 280px;
+
+    VerticalLayout {
+        padding-top: 12px;
+        padding-bottom: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 8px;
+            spacing: 2px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Heading { text: root.title; }
+                Text { text: root.path; font-size: Theme.t-meta; color: Theme.muted; overflow: elide; }
+            }
+            IconButton { icon-d: root.grid ? Icons.view-list : Icons.view-grid; tooltip: root.grid ? "Ver como lista" : "Ver como cuadrícula"; clicked => { root.grid = !root.grid; } }
+            IconButton { icon-d: Icons.back; tooltip: "Subir a la carpeta anterior"; clicked => { root.up(); } }
+            IconButton { icon-d: Icons.refresh; tooltip: "Volver a leer la carpeta"; clicked => { root.refresh(); } }
+        }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            spacing: 6px;
+            Field { text <=> root.filter-text; placeholder-text: "Filtrar por nombre"; horizontal-stretch: 1; edited(t) => { root.filter(t); } }
+            Button { label: "Marcar todo"; icon-d: Icons.check; compact: root.width < 440px; kind: Kind.text; clicked => { root.select-all(); } }
+        }
+        if root.message != "": EmptyState { vertical-stretch: 1; icon-d: Icons.info; title: root.message; }
+        if root.message == "" && !root.grid: Rectangle {
+            vertical-stretch: 1;
+            ListView {
+                x: 8px;
+                width: parent.width - 12px;
+                for item[i] in root.files: FileRow {
+                    item: item;
+                    show-meta: root.width >= 420px;
+                    toggled => { root.toggled(i); }
+                    opened => { root.opened(i); }
+                }
+            }
+            if root.files.length == 0: EmptyState { icon-d: Icons.folder; title: "Carpeta vacía"; }
+        }
+        if root.message == "" && root.grid: ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: Math.ceil(root.files.length / root.cols) * root.cell + 8px;
+            for item[i] in root.files: FileTile {
+                x: Math.mod(i, root.cols) * root.cell + 8px;
+                y: Math.floor(i / root.cols) * root.cell + 4px;
+                width: root.cell - 6px;
+                height: root.cell - 6px;
+                item: item;
+                toggled => { root.toggled(i); }
+                opened => { root.opened(i); }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 10px;
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: root.footer; color: Theme.text; font-size: Theme.t-small; overflow: elide; }
+                Text { text: root.destination; color: Theme.muted; font-size: Theme.t-meta; overflow: elide; }
+            }
+            Button { icon-d: root.action-icon; label: root.action; kind: root.action-kind; clicked => { root.run(); } }
+        }
+    }
+}
+
+export component FilesPage inherits Rectangle {
+    in property <[FileItem]> pc-files;
+    in property <[FileItem]> phone-files;
+    in property <string> pc-path;
+    in property <string> phone-path;
+    in property <string> pc-footer;
+    in property <string> phone-footer;
+    in property <string> pc-message;
+    in property <string> phone-message;
+    in-out property <string> pc-filter;
+    in-out property <string> phone-filter;
+    in property <string> transfer-text;
+    in property <float> transfer-frac;
+    in property <bool> transfer-active;
+    in-out property <bool> pc-grid;
+    in-out property <bool> phone-grid;
+    in property <bool> dragging;
+    callback toggle(bool, int);
+    callback open(bool, int);
+    callback up(bool);
+    callback refresh(bool);
+    callback filter(bool, string);
+    callback select-all(bool);
+    callback send();
+    callback bring();
+    callback cancel();
+
+    /// Parte del ancho que ocupa el panel del PC.
+    property <float> split: 0.5;
+    property <bool> at-root: root.phone-path == "" || root.phone-path == "Almacenamiento interno";
+    property <string> to-phone: root.at-root ? "Descargas/SyncroUmbral" : root.phone-path;
+    property <length> handle: 14px;
+    property <length> left-w: Math.max(280px, Math.min(root.width - root.handle - 280px, (root.width - root.handle) * root.split));
+
+    VerticalLayout {
+        spacing: Theme.gap;
+        Rectangle {
+            vertical-stretch: 1;
+            Pane {
+                x: 0px;
+                width: root.left-w;
+                height: parent.height;
+                title: "Este PC";
+                path: root.pc-path;
+                files: root.pc-files;
+                footer: root.pc-footer;
+                message: root.pc-message;
+                action: "Enviar al móvil";
+                action-icon: Icons.send;
+                destination: "Lo marcado irá a " + root.to-phone;
+                grid <=> root.pc-grid;
+                filter-text <=> root.pc-filter;
+                toggled(i) => { root.toggle(false, i); }
+                opened(i) => { root.open(false, i); }
+                up => { root.up(false); }
+                refresh => { root.refresh(false); }
+                filter(t) => { root.filter(false, t); }
+                select-all => { root.select-all(false); }
+                run => { root.send(); }
+            }
+            Rectangle {
+                x: root.left-w;
+                width: root.handle;
+                Rectangle { width: 4px; height: 48px; border-radius: 2px; background: drag.has-hover || drag.pressed ? Theme.primary : Theme.border; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                drag := TouchArea {
+                    mouse-cursor: col-resize;
+                    moved => {
+                        if self.pressed {
+                            root.split = Math.max(0.3, Math.min(0.7, (root.left-w + self.mouse-x - self.pressed-x) / (root.width - root.handle)));
+                        }
+                    }
+                    double-clicked => { root.split = 0.5; }
+                }
+            }
+            Pane {
+                x: root.left-w + root.handle;
+                width: root.width - root.left-w - root.handle;
+                height: parent.height;
+                title: "Móvil";
+                path: root.phone-path;
+                files: root.phone-files;
+                footer: root.phone-footer;
+                message: root.phone-message;
+                action: "Traer al PC";
+                action-icon: Icons.download;
+                action-kind: Kind.tonal;
+                destination: "Lo marcado irá a " + root.pc-path;
+                grid <=> root.phone-grid;
+                filter-text <=> root.phone-filter;
+                toggled(i) => { root.toggle(true, i); }
+                opened(i) => { root.open(true, i); }
+                up => { root.up(true); }
+                refresh => { root.refresh(true); }
+                filter(t) => { root.filter(true, t); }
+                select-all => { root.select-all(true); }
+                run => { root.bring(); }
+            }
+        }
+        if root.transfer-active || root.transfer-text != "": Rectangle {
+            height: Theme.control + 12px;
+            background: Theme.surface;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 8px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 12px;
+                Text { text: root.transfer-text; color: Theme.text; font-size: Theme.t-label; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                if root.transfer-active: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 220px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Theme.surface3;
+                        Rectangle { x: 0px; width: parent.width * root.transfer-frac; border-radius: 4px; background: Theme.primary; }
+                    }
+                }
+                if root.transfer-active: Button { label: "Cancelar"; kind: Kind.outlined; clicked => { root.cancel(); } }
+            }
+        }
+    }
+    if root.dragging: Rectangle {
+        border-radius: Theme.radius-l;
+        border-width: 3px;
+        border-color: Theme.primary;
+        background: Theme.bg.with-alpha(0.92);
+        EmptyState {
+            icon-d: Icons.upload;
+            tint: Theme.primary;
+            title: "Suelta para enviar al móvil";
+            text: "Quedará en " + root.to-phone;
+        }
+    }
+}

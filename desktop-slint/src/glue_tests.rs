@@ -61,6 +61,21 @@ fn lock_screen_unlock_notifications_and_lock() {
     spin(300);
     assert!(win.get_qr().size().width > 0);
 
+    // Apariencia: se aplica al momento, se guarda y se puede restablecer.
+    let theme = win.global::<crate::Theme>();
+    assert!(theme.get_dark());
+    win.set_theme_mode(1);
+    win.set_text_size(3);
+    win.set_density(2);
+    win.invoke_appearance_changed();
+    assert!(!theme.get_dark());
+    assert_eq!((theme.get_text_scale(), theme.get_density()), (1.3, 2));
+    let saved = std::fs::read_to_string(dir.join("ui-settings.json")).unwrap();
+    assert!(saved.contains("\"theme\": 1") && saved.contains("\"text_size\": 3"), "{saved}");
+    win.invoke_appearance_reset();
+    assert!(theme.get_dark());
+    assert_eq!((win.get_theme_mode(), win.get_text_size(), theme.get_text_scale()), (0, 1, 1.0));
+
     // Bloquear limpia la pantalla.
     win.invoke_lock_now();
     spin(300);

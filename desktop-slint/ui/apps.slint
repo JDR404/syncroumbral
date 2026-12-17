@@ -1,0 +1,241 @@
+// Aplicaciones del móvil y servicios de mensajería web.
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Tip } from "theme.slint";
+import { Icons, Icon, AppItem, ServiceItem } from "common.slint";
+import { Button, IconButton, Kind, Field, Heading, Hint, Avatar, EmptyState } from "widgets.slint";
+
+component AppTile inherits Rectangle {
+    in property <AppItem> app;
+    in property <bool> selected;
+    callback clicked();
+    callback activated();
+    border-radius: 16px;
+    background: root.selected ? Theme.container : t.has-hover ? Theme.surface2 : transparent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.primary;
+    accessible-role: button;
+    accessible-label: app.label + (app.open ? ", abierta" : "");
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 16px;
+                background: Theme.surface3;
+                clip: true;
+                if app.has-icon: Image { source: app.icon; width: parent.width; height: parent.height; image-fit: contain; }
+                if !app.has-icon: Icon { d: Icons.apps; tint: Theme.muted; x: 14px; y: 14px; width: 28px; height: 28px; }
+            }
+        }
+        Text {
+            text: app.label;
+            color: root.selected ? Theme.on-container : Theme.text;
+            font-size: Theme.t-small;
+            height: Theme.t-small * 2.7;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+    }
+    if app.open: Rectangle { x: parent.width - 22px; y: 8px; width: 12px; height: 12px; border-radius: 6px; background: Theme.ok; }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return { root.activated(); return accept; }
+            if e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    t := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        double-clicked => { root.activated(); }
+        changed has-hover => {
+            if self.has-hover {
+                Tip.text = app.open ? app.label + " (abierta)" : app.label;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y + root.height;
+            } else {
+                Tip.text = "";
+            }
+        }
+    }
+}
+
+export component AppsPage inherits VerticalLayout {
+    in property <[AppItem]> apps;
+    in property <string> message;
+    in property <int> selected;
+    in property <bool> advanced;
+    in-out property <bool> show-system;
+    in property <length> avail;
+    callback search(string);
+    callback refresh();
+    callback select(int);
+    callback open-pc();
+    callback action(string);
+    callback setup();
+
+    property <int> cols: Math.max(1, Math.floor((root.avail - 24px) / 132px));
+    property <length> cell-w: (root.avail - 24px) / root.cols;
+    property <length> cell-h: 100px + Theme.t-small * 2.7;
+    property <bool> can-act: root.selected >= 0 && root.advanced;
+    spacing: Theme.gap;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Field { placeholder-text: "Buscar app"; horizontal-stretch: 1; max-width: 340px; edited(t) => { root.search(t); } }
+        Button { icon-d: Icons.refresh; label: "Actualizar"; kind: Kind.tonal; compact: root.avail < 900px; clicked => { root.refresh(); } }
+        Button { icon-d: Icons.settings; label: root.show-system ? "Ocultar las de sistema" : "Mostrar las de sistema"; kind: Kind.text; compact: root.avail < 900px; clicked => { root.show-system = !root.show-system; root.refresh(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if !root.advanced || root.message != "": Rectangle {
+        background: Theme.surface2;
+        border-radius: Theme.radius;
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 14px;
+            VerticalLayout { alignment: center; Icon { d: Icons.info; tint: Theme.primary; width: 24px; height: 24px; } }
+            Text {
+                text: root.advanced ? root.message : "Para abrir apps del móvil en el PC hace falta el modo completo." + (root.message == "" ? "" : "\n" + root.message);
+                color: Theme.text;
+                font-size: Theme.t-label;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            VerticalLayout {
+                alignment: center;
+                Button { label: root.advanced ? "Ver cómo configurarlo" : "Activar el modo completo"; kind: Kind.tonal; clicked => { root.setup(); } }
+            }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        background: Theme.surface;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+        if root.apps.length == 0: EmptyState { icon-d: Icons.apps; title: "No hay aplicaciones que mostrar"; action: "Actualizar"; run => { root.refresh(); } }
+        if root.apps.length > 0: ScrollView {
+            content-width: self.visible-width;
+            content-height: Math.ceil(root.apps.length / root.cols) * root.cell-h + 20px;
+            for a[i] in root.apps: AppTile {
+                x: Math.mod(i, root.cols) * root.cell-w + 10px;
+                y: Math.floor(i / root.cols) * root.cell-h + 10px;
+                width: root.cell-w - 6px;
+                height: root.cell-h - 6px;
+                app: a;
+                selected: i == root.selected;
+                clicked => { root.select(i); }
+                activated => { root.select(i); if root.advanced { root.open-pc(); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: root.selected >= 0 && root.selected < root.apps.length ? "Seleccionada: " + root.apps[root.selected].label : "Elige una aplicación";
+            color: Theme.muted;
+            font-size: Theme.t-small;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Button { label: "Ajustes de la app"; icon-d: Icons.tune; kind: Kind.text; compact: root.avail < 760px; enabled: root.can-act; clicked => { root.action("settings"); } }
+        Button { label: "Detener"; icon-d: Icons.close; kind: Kind.outlined; compact: root.avail < 760px; enabled: root.can-act; clicked => { root.action("stop"); } }
+        Button { icon-d: Icons.open-in-new; label: "Abrir en el PC"; enabled: root.can-act; clicked => { root.open-pc(); } }
+    }
+}
+
+component ServiceTile inherits Rectangle {
+    in property <ServiceItem> s;
+    callback open();
+    callback star();
+    callback forget();
+    callback remove();
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Avatar { initial: s.initial; width: 48px; height: 48px; border-radius: 16px; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: s.name; color: Theme.text; font-size: Theme.t-subtitle; font-weight: 600; overflow: elide; }
+            Text { text: (s.shortcut ? "★ Favorito · " : "") + (s.has-session ? "Sesión guardada" : "Sin iniciar sesión"); color: s.has-session ? Theme.ok : Theme.muted; font-size: Theme.t-small; overflow: elide; }
+        }
+        VerticalLayout { alignment: center; Button { label: "Abrir"; kind: Kind.tonal; clicked => { root.open(); } } }
+        VerticalLayout {
+            alignment: center;
+            more := IconButton { icon-d: Icons.more; tooltip: "Más opciones de " + s.name; clicked => { menu.show(); } }
+        }
+    }
+    menu := PopupWindow {
+        x: root.width - 270px;
+        y: root.height - 16px;
+        width: 260px;
+        height: items.preferred-height;
+        close-policy: close-on-click;
+        Rectangle {
+            background: Theme.surface3;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line;
+            items := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Button { icon-d: Icons.star; label: s.shortcut ? "Quitar de favoritos" : "Acceso directo y favorito"; kind: Kind.text; clicked => { root.star(); } }
+                if s.has-session: Button { icon-d: Icons.delete; label: "Olvidar la sesión…"; kind: Kind.danger; clicked => { root.forget(); } }
+                if s.custom: Button { icon-d: Icons.delete; label: "Quitar el servicio…"; kind: Kind.danger; clicked => { root.remove(); } }
+            }
+        }
+    }
+}
+
+export component MessagingPage inherits VerticalLayout {
+    in property <[ServiceItem]> services;
+    in property <length> avail;
+    callback open(int);
+    callback star(int);
+    callback forget(int, string);
+    callback remove(int, string);
+    callback add();
+
+    property <int> cols: Math.max(1, Math.floor(root.avail / (360px * Math.max(1, Theme.text-scale))));
+    property <length> cell-w: (root.avail - 8px) / root.cols;
+    property <length> cell-h: Theme.row + 48px;
+    spacing: Theme.gap;
+
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: "Cada servicio se abre en su propia ventana, aislada."; color: Theme.muted; font-size: Theme.t-small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Button { icon-d: Icons.add; label: "Añadir un servicio"; clicked => { root.add(); } }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        content-width: self.visible-width;
+        content-height: Math.ceil(root.services.length / root.cols) * root.cell-h + 4px;
+        for s[i] in root.services: ServiceTile {
+            x: Math.mod(i, root.cols) * root.cell-w;
+            y: Math.floor(i / root.cols) * root.cell-h;
+            width: root.cell-w - Theme.gap;
+            height: root.cell-h - Theme.gap;
+            s: s;
+            open => { root.open(i); }
+            star => { root.star(i); }
+            forget => { root.forget(i, s.name); }
+            remove => { root.remove(i, s.name); }
+        }
+    }
+}

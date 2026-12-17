@@ -1,0 +1,373 @@
+// Notificaciones, galería, llamadas y SMS.
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Theme, Tip } from "theme.slint";
+import { Icons, Icon, Notif, Photo, AlbumItem, ContactItem, CallItem, ThreadItem, MsgItem } from "common.slint";
+import { Button, IconButton, Kind, Field, Heading, Hint, Chip, Avatar, EmptyState } from "widgets.slint";
+import { NotifCard } from "notif.slint";
+
+export component NotificationsPage inherits VerticalLayout {
+    in property <[Notif]> notifs;
+    in property <string> hint;
+    in property <string> call-status;
+    in property <length> avail;
+    callback clear();
+    callback dismiss(string);
+    callback reply(string, int, string);
+    callback answer(string);
+    callback end(string);
+    callback silence();
+    callback action(string, int);
+    callback copy-code(string);
+
+    property <int> cols: Math.max(1, Math.floor(root.avail / 440px));
+    spacing: Theme.gap;
+
+    if root.notifs.length == 0: EmptyState {
+        vertical-stretch: 1;
+        icon-d: Icons.bell;
+        title: "No hay notificaciones";
+        text: "Las que lleguen al móvil aparecerán aquí. Qué apps se comparten se elige en el móvil.";
+    }
+    if root.notifs.length > 0: HorizontalLayout {
+        spacing: Theme.gap;
+        Text { text: root.hint; color: Theme.muted; font-size: Theme.t-small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Button { icon-d: Icons.close; label: "Limpiar todas"; kind: Kind.outlined; clicked => { root.clear(); } }
+    }
+    if root.notifs.length > 0: ScrollView {
+        vertical-stretch: 1;
+        content-width: self.visible-width;
+        HorizontalLayout {
+            spacing: Theme.gap;
+            padding-right: 6px;
+            alignment: stretch;
+            for c in root.cols: VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 1;
+                for n[i] in root.notifs: VerticalLayout {
+                    padding-bottom: Math.mod(i, root.cols) == c ? 8px : 0px;
+                    if Math.mod(i, root.cols) == c: NotifCard {
+                        width: (root.avail - 16px - (root.cols - 1) * Theme.gap) / root.cols;
+                        n: n;
+                        status: root.call-status;
+                        dismissed => { root.dismiss(n.key); }
+                        reply(t) => { root.reply(n.key, n.reply-index, t); }
+                        answer => { root.answer(n.key); }
+                        end => { root.end(n.key); }
+                        silence => { root.silence(); }
+                        action(ai) => { root.action(n.key, ai); }
+                        copy-code(code) => { root.copy-code(code); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component GalleryPage inherits VerticalLayout {
+    in property <[Photo]> photos;
+    in property <[AlbumItem]> albums;
+    in property <int> album-selected;
+    in property <string> message;
+    in property <int> selected-count;
+    in property <length> avail;
+    callback refresh();
+    callback fetch();
+    callback more();
+    callback pick-album(int);
+    callback toggle(int);
+
+    property <int> cols: Math.max(1, Math.floor((root.avail - 28px) / 160px));
+    property <length> cell: (root.avail - 28px) / root.cols;
+    spacing: Theme.gap;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Button { icon-d: Icons.refresh; label: "Actualizar"; kind: Kind.tonal; compact: root.avail < 620px; clicked => { root.refresh(); } }
+        Button { icon-d: Icons.add; label: "Cargar más"; kind: Kind.text; compact: root.avail < 620px; clicked => { root.more(); } }
+        Text { text: root.message; color: Theme.muted; font-size: Theme.t-small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Button { icon-d: Icons.download; label: root.selected-count > 0 ? "Traer " + root.selected-count + " al PC" : "Traer al PC"; enabled: root.selected-count > 0; clicked => { root.fetch(); } }
+    }
+    if root.albums.length > 0: ScrollView {
+        height: Theme.control + 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Chip { label: "Todo"; selected: root.album-selected < 0; clicked => { root.pick-album(-1); } }
+            for al[i] in root.albums: Chip { label: al.name + " · " + al.count; selected: i == root.album-selected; clicked => { root.pick-album(i); } }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        background: Theme.surface;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+        if root.photos.length == 0: EmptyState { icon-d: Icons.image; title: "No hay fotos que mostrar"; text: root.message; action: "Actualizar"; run => { root.refresh(); } }
+        if root.photos.length > 0: ScrollView {
+            content-width: self.visible-width;
+            content-height: Math.ceil(root.photos.length / root.cols) * root.cell + 24px;
+            for p[i] in root.photos: Rectangle {
+                x: Math.mod(i, root.cols) * root.cell + 12px;
+                y: Math.floor(i / root.cols) * root.cell + 12px;
+                width: root.cell - 8px;
+                height: root.cell - 8px;
+                border-radius: 12px;
+                background: Theme.surface2;
+                clip: true;
+                accessible-role: list-item;
+                accessible-label: p.name;
+                if p.has-thumb: Image { source: p.thumb; width: parent.width; height: parent.height; image-fit: cover; }
+                if p.video: Rectangle {
+                    x: 8px;
+                    y: parent.height - 34px;
+                    width: 30px;
+                    height: 26px;
+                    border-radius: 8px;
+                    background: #000000b0;
+                    Icon { d: Icons.play; tint: white; x: 6px; y: 4px; width: 18px; height: 18px; }
+                }
+                Rectangle { border-radius: 12px; border-width: p.selected ? 3px : 0px; border-color: Theme.primary; background: p.selected ? Theme.primary.with-alpha(0.2) : pt.has-hover ? #ffffff18 : transparent; }
+                pt := TouchArea { mouse-cursor: pointer; clicked => { root.toggle(i); } }
+                if p.selected: Rectangle {
+                    x: 8px;
+                    y: 8px;
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 13px;
+                    background: Theme.primary;
+                    Icon { d: Icons.check; tint: Theme.on-primary; x: 4px; y: 4px; width: 18px; height: 18px; }
+                }
+            }
+        }
+    }
+}
+
+export component CallsPage inherits VerticalLayout {
+    in property <[ContactItem]> contacts;
+    in property <[CallItem]> call-log;
+    in property <string> message;
+    in property <length> avail;
+    callback dial(string);
+    callback search(string);
+
+    property <bool> stacked: root.avail < 700px;
+    property <int> tab: 0;
+    spacing: Theme.gap;
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        number := Field { placeholder-text: "Número para llamar"; width: 320px; accepted(t) => { root.dial(t); } }
+        Button { icon-d: Icons.call; label: "Llamar"; kind: Kind.success; clicked => { root.dial(number.text); } }
+    }
+    if root.message != "": Text { text: root.message; color: Theme.bad; font-size: Theme.t-label; wrap: word-wrap; }
+    if root.stacked: HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Chip { label: "Historial"; selected: root.tab == 0; clicked => { root.tab = 0; } }
+        Chip { label: "Contactos"; selected: root.tab == 1; clicked => { root.tab = 1; } }
+    }
+    HorizontalLayout {
+        spacing: Theme.gap;
+        vertical-stretch: 1;
+        if !root.stacked || root.tab == 0: Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.surface;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            VerticalLayout {
+                padding: Theme.pad;
+                padding-right: 6px;
+                spacing: 8px;
+                Heading { text: "Historial"; }
+                if root.call-log.length == 0: EmptyState { vertical-stretch: 1; icon-d: Icons.call; title: "Sin llamadas que mostrar"; }
+                if root.call-log.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for c in root.call-log: Rectangle {
+                        height: Theme.row + 12px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            padding-right: 16px;
+                            VerticalLayout {
+                                alignment: center;
+                                Avatar { icon-d: c.kind == 1 ? Icons.call-in : c.kind == 2 ? Icons.call-out : Icons.call-missed; }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: c.title; color: c.kind == 3 ? Theme.bad : Theme.text; font-size: Theme.t-body; overflow: elide; }
+                                Text { text: c.detail; color: Theme.muted; font-size: Theme.t-meta; overflow: elide; }
+                            }
+                            VerticalLayout { alignment: center; IconButton { icon-d: Icons.call; tooltip: "Llamar a " + c.title; clicked => { root.dial(c.number); } } }
+                        }
+                    }
+                }
+            }
+        }
+        if !root.stacked || root.tab == 1: Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.surface;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            VerticalLayout {
+                padding: Theme.pad;
+                padding-right: 6px;
+                spacing: 8px;
+                Heading { text: "Contactos"; }
+                HorizontalLayout { padding-right: 12px; Field { placeholder-text: "Buscar por nombre o número"; edited(t) => { root.search(t); } } }
+                if root.contacts.length == 0: EmptyState { vertical-stretch: 1; icon-d: Icons.search; title: "Sin contactos que mostrar"; }
+                if root.contacts.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for c in root.contacts: Rectangle {
+                        height: Theme.row + 12px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            padding-right: 16px;
+                            VerticalLayout { alignment: center; Avatar { icon-d: Icons.person; } }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: c.name; color: Theme.text; font-size: Theme.t-body; overflow: elide; }
+                                Text { text: c.number; color: Theme.muted; font-size: Theme.t-meta; overflow: elide; }
+                            }
+                            VerticalLayout { alignment: center; IconButton { icon-d: Icons.call; tooltip: "Llamar a " + c.name; clicked => { root.dial(c.number); } } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SmsPage inherits VerticalLayout {
+    in property <[ThreadItem]> threads;
+    in property <[MsgItem]> messages;
+    in property <string> message;
+    in property <string> title;
+    in property <int> selected;
+    in property <length> avail;
+    callback refresh();
+    callback open(int);
+    callback send(string);
+
+    property <bool> stacked: root.avail < 700px;
+    property <bool> show-list: !root.stacked || root.title == "" || root.back;
+    property <bool> back: false;
+    spacing: Theme.gap;
+
+    if root.message != "": Text { text: root.message; color: Theme.bad; font-size: Theme.t-label; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: Theme.gap;
+        vertical-stretch: 1;
+        if root.show-list: Rectangle {
+            width: root.stacked ? root.avail : Math.max(280px, Math.min(420px, root.avail * 0.32));
+            background: Theme.surface;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 6px;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    Heading { text: "Conversaciones"; horizontal-stretch: 1; vertical-alignment: center; }
+                    IconButton { icon-d: Icons.refresh; tooltip: "Actualizar conversaciones"; clicked => { root.refresh(); } }
+                }
+                if root.threads.length == 0: EmptyState { vertical-stretch: 1; icon-d: Icons.chat; title: "Sin conversaciones"; action: "Actualizar"; run => { root.refresh(); } }
+                if root.threads.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for t[i] in root.threads: Rectangle {
+                        height: Theme.row + 22px;
+                        border-radius: 14px;
+                        clip: true;
+                        background: i == root.selected ? Theme.container : ta.has-hover ? Theme.surface2 : transparent;
+                        accessible-role: list-item;
+                        accessible-label: t.title + (t.unread ? ", sin leer" : "");
+                        accessible-action-default => { root.back = false; root.open(i); }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 18px;
+                            spacing: 12px;
+                            VerticalLayout { alignment: center; Avatar { icon-d: Icons.person; } }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 3px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: t.title; color: i == root.selected ? Theme.on-container : Theme.text; font-size: Theme.t-body; font-weight: t.unread ? 600 : 500; overflow: elide; horizontal-stretch: 1; }
+                                    Text { text: t.time; color: i == root.selected ? Theme.on-container : Theme.muted; font-size: Theme.t-meta; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: t.snippet; height: Theme.t-small * 1.35; color: i == root.selected ? Theme.on-container : t.unread ? Theme.text : Theme.muted; font-size: Theme.t-small; overflow: elide; horizontal-stretch: 1; }
+                                    if t.unread: VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 5px; background: Theme.primary; } }
+                                }
+                            }
+                        }
+                        ta := TouchArea { mouse-cursor: pointer; clicked => { root.back = false; root.open(i); } }
+                    }
+                }
+            }
+        }
+        if !root.stacked || !root.show-list: Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.surface;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            VerticalLayout {
+                padding: Theme.pad;
+                padding-right: 6px;
+                spacing: Theme.gap;
+                if root.title != "": HorizontalLayout {
+                    spacing: 12px;
+                    if root.stacked: IconButton { icon-d: Icons.back; tooltip: "Volver a las conversaciones"; clicked => { root.back = true; } }
+                    VerticalLayout { alignment: center; Avatar { icon-d: Icons.person; } }
+                    Heading { text: root.title; vertical-alignment: center; horizontal-stretch: 1; }
+                }
+                if root.title == "": EmptyState { vertical-stretch: 1; icon-d: Icons.chat; title: "Elige una conversación"; }
+                if root.title != "": thread := ListView {
+                    vertical-stretch: 1;
+                    // Al llegar el contenido se baja al último mensaje.
+                    function to-end() { self.content-y = Math.min(0px, self.visible-height - self.content-height); }
+                    changed content-height => { self.to-end(); }
+                    changed visible-height => { self.to-end(); }
+                    for m in root.messages: Rectangle {
+                        height: bubble.height + 8px;
+                        property <length> room: self.width - 16px;
+                        probe := Text { x: 0px; width: 0px; text: m.text; font-size: Theme.t-body; visible: false; }
+                        bubble := Rectangle {
+                            width: Math.min(Math.min(parent.room * 0.75, 640px), Math.max(probe.preferred-width + 30px, 110px));
+                            x: m.mine ? parent.room - self.width : 0px;
+                            height: inner.preferred-height;
+                            border-radius: 18px;
+                            background: m.mine ? Theme.container : Theme.surface2;
+                            inner := VerticalLayout {
+                                padding: 12px;
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 4px;
+                                Text { text: m.text; color: m.mine ? Theme.on-container : Theme.text; font-size: Theme.t-body; wrap: word-wrap; }
+                                Text { text: m.time; color: m.mine ? Theme.on-container : Theme.muted; font-size: Theme.t-meta; horizontal-alignment: right; }
+                            }
+                        }
+                    }
+                }
+                if root.title != "": HorizontalLayout {
+                    spacing: 8px;
+                    padding-right: 12px;
+                    box := Field { placeholder-text: "Escribe un mensaje"; accepted(t) => { root.send(t); self.text = ""; } }
+                    Button { icon-d: Icons.send; label: "Enviar"; clicked => { root.send(box.text); box.text = ""; } }
+                }
+            }
+        }
+    }
+}

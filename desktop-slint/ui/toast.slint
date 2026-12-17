@@ -1,5 +1,7 @@
-import { Theme, Notif, Pill } from "common.slint";
+import { Theme } from "theme.slint";
+import { Notif } from "common.slint";
 import { NotifCard } from "notif.slint";
+import { Palette } from "std-widgets.slint";
 
 // Ventana emergente de notificaciones: sin bordes, siempre encima, abajo a la derecha.
 export component ToastWindow inherits Window {
@@ -20,6 +22,10 @@ export component ToastWindow inherits Window {
     callback action(string, int);
     callback copy-code(string);
     callback open-app();
+    // El campo de respuesta sigue el tema de la aplicación.
+    public function apply-scheme() {
+        Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
+    }
     width: 400px;
     VerticalLayout {
         // Sin margen: la ventana es la propia tarjeta (Windows redondea sus esquinas). 2 px separan un aviso de otro.
@@ -27,6 +33,7 @@ export component ToastWindow inherits Window {
         for n in root.items: Rectangle {
             height: card.height;
             card := NotifCard {
+                compact: true;
                 n: n;
                 status: root.status;
                 width: parent.width;
