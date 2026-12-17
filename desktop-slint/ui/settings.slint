@@ -1,0 +1,442 @@
+// Móviles y ajustes: categorías a la izquierda (arriba si la ventana es estrecha) y una columna de lectura.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icons, Icon, DeviceItem } from "common.slint";
+import { Button, IconButton, Kind, Field, Label, Heading, Hint, Card, SwitchRow, Chip, ScrollColumn } from "widgets.slint";
+
+component Category inherits Rectangle {
+    in property <string> label;
+    in property <string> icon-d;
+    in property <bool> active;
+    callback clicked();
+    height: Theme.row;
+    border-radius: self.height / 2;
+    background: root.active ? Theme.tonal : touch.has-hover ? Theme.surface2 : transparent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.primary;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    animate background { duration: Theme.fast; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icon { d: root.icon-d; tint: root.active ? Theme.on-tonal : Theme.muted; width: 20px; height: 20px; } }
+        Text { text: root.label; color: root.active ? Theme.on-tonal : Theme.text; font-size: Theme.t-label; font-weight: root.active ? 600 : 500; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Etapa del asistente del modo completo, con su estado real.
+component Step inherits Rectangle {
+    in property <int> number;
+    in property <string> title;
+    in property <bool> done;
+    in property <string> state: root.done ? "Completada" : "Requiere que actúe";
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: Theme.pad;
+        spacing: Theme.gap;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: root.done ? Theme.ok-container : Theme.tonal;
+                    if root.done: Icon { d: Icons.check; tint: Theme.on-ok; x: 6px; y: 6px; width: 18px; height: 18px; }
+                    if !root.done: Text { text: root.number; color: Theme.on-tonal; font-size: Theme.t-label; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Heading { text: root.title; }
+                Text { text: root.state; color: root.done ? Theme.ok : Theme.muted; font-size: Theme.t-meta; }
+            }
+        }
+        @children
+    }
+}
+
+component LinkRow inherits Rectangle {
+    in property <string> label;
+    in property <string> icon-d: Icons.open-in-new;
+    callback clicked();
+    height: Theme.row;
+    border-radius: 12px;
+    background: touch.has-hover ? Theme.surface2 : transparent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.primary;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icon { d: root.icon-d; tint: Theme.primary; width: 20px; height: 20px; } }
+        Label { text: root.label; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        VerticalLayout { alignment: center; Icon { d: Icons.right; tint: Theme.muted; width: 20px; height: 20px; } }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Grupo de opciones excluyentes.
+component Choice inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in property <[string]> options;
+    in property <int> value;
+    in property <int> per-row: 4;
+    callback pick(int);
+    spacing: 8px;
+    Label { text: root.label; font-weight: 600; }
+    if root.hint != "": Hint { text: root.hint; }
+    for r in Math.ceil(root.options.length / root.per-row): HorizontalLayout {
+        alignment: start;
+        for o[i] in root.options: VerticalLayout {
+            property <bool> mine: Math.floor(i / root.per-row) == r;
+            padding-right: self.mine ? 8px : 0px;
+            if self.mine: Chip { label: o; selected: root.value == i; clicked => { root.pick(i); } }
+        }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in-out property <int> tab: 0;
+    in property <length> avail;
+
+    // dispositivos
+    in property <[DeviceItem]> devices;
+    in property <image> qr;
+    in property <string> qr-text;
+    callback make-qr();
+    callback copy-pairing();
+    callback remove-device(string, string);
+    // seguridad
+    in-out property <bool> lock-windows;
+    in-out property <bool> hide-content;
+    in-out property <string> mute-words;
+    callback toggled-lock-windows(bool);
+    callback toggled-hide(bool);
+    callback mute-words-edited(string);
+    // funciones
+    in-out property <bool> autostart;
+    in property <string> autostart-status;
+    in property <bool> autostart-problem;
+    in-out property <bool> mute-on-call;
+    in-out property <bool> photo-backup;
+    in property <bool> ringing;
+    callback toggled-autostart(bool);
+    callback toggled-mute(bool);
+    callback toggled-backup(bool);
+    callback open-startup-settings();
+    callback context-menu(bool);
+    callback ring-phone(bool);
+    callback send-clipboard();
+    // modo completo
+    in-out property <bool> advanced;
+    in property <string> tools-text;
+    in property <bool> adb-ok;
+    in property <bool> scrcpy-ok;
+    in property <bool> adb-linked;
+    in property <string> adb-message;
+    in-out property <string> adb-addr;
+    callback toggled-advanced(bool);
+    callback install-tool(string);
+    callback adb-detect();
+    callback adb-pair(string, string);
+    callback adb-check();
+    // apariencia
+    in-out property <int> theme-mode;
+    in-out property <int> accent;
+    in-out property <int> density;
+    in-out property <int> text-size;
+    in-out property <bool> reduce-motion;
+    in-out property <int> panel-mode;
+    callback appearance-changed();
+    callback appearance-reset();
+    // almacenamiento
+    in property <string> disk-text;
+    in property <string> old-data-text;
+    in property <bool> old-data-exists;
+    in-out property <bool> old-data-confirm;
+    callback delete-old-data();
+    // acerca de
+    in property <string> app-version;
+    callback check-updates();
+    callback show-whats-new();
+    callback open-link(string);
+
+    property <bool> side: root.avail >= 700px;
+    property <bool> wireless: true;
+    property <[string]> names: ["Dispositivos", "Seguridad", "Funciones", "Modo completo", "Apariencia", "Almacenamiento", "Acerca de"];
+    property <[string]> icons: [Icons.phone-android, Icons.shield, Icons.tune, Icons.code, Icons.palette, Icons.storage, Icons.info];
+
+    HorizontalLayout {
+        spacing: Theme.pad;
+        if root.side: VerticalLayout {
+            width: 196px * Math.max(1, Theme.text-scale);
+            alignment: start;
+            spacing: 4px;
+            for name[i] in root.names: Category { label: name; icon-d: root.icons[i]; active: root.tab == i; clicked => { root.tab = i; } }
+        }
+        VerticalLayout {
+            spacing: Theme.gap;
+            if !root.side: HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                for name[i] in root.names: IconButton {
+                    icon-d: root.icons[i];
+                    label: name;
+                    kind: root.tab == i ? Kind.tonal : Kind.text;
+                    clicked => { root.tab = i; }
+                }
+            }
+            if !root.side: Heading { text: root.names[root.tab]; }
+
+            // ---------------------------------------------------------- dispositivos
+            if root.tab == 0: ScrollColumn {
+                vertical-stretch: 1;
+                Card {
+                    title: "Móviles vinculados";
+                    subtitle: "Los móviles que pueden abrir SyncroUmbral en este PC.";
+                    if root.devices.length == 0: Hint { text: "Aún no hay ningún móvil vinculado. Genera un código y escanéalo desde la app del móvil."; }
+                    for d in root.devices: HorizontalLayout {
+                        spacing: 12px;
+                        height: Theme.row;
+                        VerticalLayout { alignment: center; Icon { d: Icons.phone-android; tint: Theme.primary; width: 22px; height: 22px; } }
+                        Label { text: d.name; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        VerticalLayout { alignment: center; Button { label: "Desvincular"; kind: Kind.danger; clicked => { root.remove-device(d.id, d.name); } } }
+                    }
+                }
+                Card {
+                    title: "Añadir un móvil";
+                    subtitle: "Abre SyncroUmbral en el móvil, toca «Escanear QR del PC» y apunta al código. Vale 5 minutos.";
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        Button { icon-d: Icons.add; label: "Generar código"; clicked => { root.make-qr(); } }
+                        Button { icon-d: Icons.copy; label: "Copiar el código"; kind: Kind.tonal; clicked => { root.copy-pairing(); } }
+                    }
+                    if root.qr.width > 0: HorizontalLayout {
+                        alignment: start;
+                        Rectangle {
+                            width: 240px;
+                            height: 240px;
+                            border-radius: 16px;
+                            background: white;
+                            Image { source: root.qr; width: parent.width - 16px; height: parent.height - 16px; x: 8px; y: 8px; image-rendering: pixelated; }
+                        }
+                    }
+                    if root.qr-text != "": Label { text: root.qr-text; wrap: word-wrap; }
+                    Hint { text: "¿Sin cámara? Copia el código y pégalo en «Vincular con el código» de la app del móvil."; }
+                }
+            }
+
+            // ---------------------------------------------------------- seguridad
+            if root.tab == 1: ScrollColumn {
+                vertical-stretch: 1;
+                Card {
+                    title: "Bloqueo por presencia";
+                    SwitchRow { label: "Bloquear Windows al alejarte"; hint: "Se bloquea Windows 15 s después de perder el móvil, o si SyncroUmbral se cierra a la fuerza. Se abre con tu clave de Windows."; checked <=> root.lock-windows; toggled(v) => { root.toggled-lock-windows(v); } }
+                }
+                Card {
+                    title: "Avisos en pantalla";
+                    SwitchRow { label: "Ocultar el contenido de los avisos"; hint: "Los avisos muestran solo la app. Útil al compartir pantalla."; checked <=> root.hide-content; toggled(v) => { root.toggled-hide(v); } }
+                    Label { text: "Silenciar avisos emergentes con estas palabras"; wrap: word-wrap; }
+                    Hint { text: "Separadas por comas. Las notificaciones siguen en la lista, pero no saltan en pantalla."; }
+                    Field { text <=> root.mute-words; placeholder-text: "oferta, promoción, sorteo"; edited(t) => { root.mute-words-edited(t); } }
+                }
+            }
+
+            // ---------------------------------------------------------- funciones
+            if root.tab == 2: ScrollColumn {
+                vertical-stretch: 1;
+                Card {
+                    title: "Arranque y sonido";
+                    SwitchRow { label: "Iniciar con Windows"; hint: "Arranca en segundo plano (solo el icono de la bandeja) para que el móvil desbloquee el PC sin abrir nada."; checked <=> root.autostart; toggled(v) => { root.toggled-autostart(v); } }
+                    if root.autostart-status != "": Text { text: root.autostart-status; color: root.autostart-problem ? Theme.bad : Theme.muted; font-size: Theme.t-small; wrap: word-wrap; }
+                    if root.autostart-problem: HorizontalLayout { alignment: start; Button { icon-d: Icons.settings; label: "Abrir Inicio de Windows"; kind: Kind.tonal; clicked => { root.open-startup-settings(); } } }
+                    SwitchRow { label: "Silenciar el resto de sonidos en llamadas"; hint: "Mientras suena una llamada baja el volumen de las demás apps. No toca FxSound ni Voicemeeter."; checked <=> root.mute-on-call; toggled(v) => { root.toggled-mute(v); } }
+                }
+                Card {
+                    title: "Copias y envío rápido";
+                    SwitchRow { label: "Copia automática de las fotos nuevas"; hint: "Solo las que hagas desde que lo actives; se guardan en Imágenes\\SyncroUmbral\\Copia."; checked <=> root.photo-backup; toggled(v) => { root.toggled-backup(v); } }
+                    Hint { text: "Clic derecho en un archivo del Explorador: «Enviar al móvil con SyncroUmbral»."; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Button { label: "Añadir al menú del Explorador"; kind: Kind.tonal; clicked => { root.context-menu(true); } }
+                        Button { label: "Quitarlo"; kind: Kind.text; clicked => { root.context-menu(false); } }
+                    }
+                }
+                Card {
+                    title: "Acciones del móvil";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Button { icon-d: Icons.sound; label: root.ringing ? "Parar de sonar" : "Hacer sonar"; kind: root.ringing ? Kind.stop : Kind.tonal; clicked => { root.ring-phone(!root.ringing); } }
+                        Button { icon-d: Icons.clipboard; label: "Portapapeles al móvil"; kind: Kind.tonal; clicked => { root.send-clipboard(); } }
+                    }
+                    Hint { text: "El móvil suena al máximo aunque esté en silencio, hasta 1 minuto. Para llevar el portapapeles del móvil al PC, usa «Copiar al PC» en la notificación permanente de SyncroUmbral."; }
+                }
+            }
+
+            // ---------------------------------------------------------- modo completo
+            if root.tab == 3: ScrollColumn {
+                vertical-stretch: 1;
+                Card {
+                    SwitchRow { label: "Modo completo"; hint: "Abre apps del móvil en el PC con adb y scrcpy. Al apagarlo se cierran las que estén abiertas. El modo básico no necesita nada de esto."; checked <=> root.advanced; toggled(v) => { root.toggled-advanced(v); } }
+                }
+                Rectangle {
+                    background: Theme.warn-container;
+                    border-radius: Theme.radius;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: start; Icon { d: Icons.shield; tint: Theme.on-warn; width: 22px; height: 22px; } }
+                        Text { text: "La depuración da a este PC control total del móvil, y algunas apps de bancos no abren con ella. Apágala cuando no la uses. Para retirar el permiso: Opciones de desarrollador → «Revocar autorizaciones de depuración»."; color: Theme.on-warn; font-size: Theme.t-small; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                }
+                if root.advanced: Step {
+                    number: 1;
+                    title: "Herramientas en este PC";
+                    done: root.adb-ok && root.scrcpy-ok;
+                    state: self.done ? "Completada" : "Pendiente";
+                    Hint { text: root.tools-text == "" ? "Comprobando..." : root.tools-text; }
+                    if !root.adb-ok || !root.scrcpy-ok: HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        if !root.adb-ok: Button { icon-d: Icons.download; label: "Instalar adb"; clicked => { root.install-tool("adb"); } }
+                        if !root.scrcpy-ok: Button { icon-d: Icons.download; label: "Instalar scrcpy"; clicked => { root.install-tool("scrcpy"); } }
+                    }
+                }
+                if root.advanced: Step {
+                    number: 2;
+                    title: "Preparar el móvil";
+                    done: root.adb-linked;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Chip { label: "Sin cable"; selected: root.wireless; clicked => { root.wireless = true; } }
+                        Chip { label: "Con cable USB"; selected: !root.wireless; clicked => { root.wireless = false; } }
+                    }
+                    if !root.adb-linked: Hint { text: "En el móvil: Ajustes → Acerca del teléfono → toca 7 veces «Número de compilación» (en Xiaomi, «Versión de HyperOS» o «Versión de MIUI»). Así aparecen las Opciones de desarrollador."; }
+                    if !root.adb-linked && root.wireless: Hint { text: "Activa «Depuración inalámbrica», entra en ella y toca «Vincular dispositivo con código». Deja esa pantalla abierta."; }
+                    if !root.adb-linked && !root.wireless: Hint { text: "Activa «Depuración USB» (en Xiaomi también «Instalar vía USB»), conecta el cable y acepta el aviso en el móvil."; }
+                }
+                if root.advanced && root.wireless: Step {
+                    number: 3;
+                    title: "Emparejar";
+                    done: root.adb-linked;
+                    state: self.done ? "Completada" : "Solo la primera vez";
+                    if !root.adb-linked: VerticalLayout {
+                        spacing: Theme.gap;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Field { text <=> root.adb-addr; placeholder-text: "Dirección, p. ej. 192.168.1.20:37000"; horizontal-stretch: 2; }
+                            code := Field { placeholder-text: "Código de 6 dígitos"; horizontal-stretch: 1; }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Button { icon-d: Icons.search; label: "Buscar el móvil"; kind: Kind.tonal; clicked => { root.adb-detect(); } }
+                            Button { label: "Emparejar"; clicked => { root.adb-pair(root.adb-addr, code.text); } }
+                        }
+                    }
+                }
+                if root.advanced: Step {
+                    number: root.wireless ? 4 : 3;
+                    title: "Comprobar la conexión";
+                    done: root.adb-linked;
+                    state: self.done ? "Funcionando" : "Pendiente";
+                    HorizontalLayout { alignment: start; Button { icon-d: Icons.refresh; label: "Comprobar conexión"; kind: Kind.tonal; clicked => { root.adb-check(); } } }
+                    if root.adb-message != "": Text { text: root.adb-message; color: Theme.primary; font-size: Theme.t-label; wrap: word-wrap; }
+                }
+            }
+
+            // ---------------------------------------------------------- apariencia
+            if root.tab == 4: ScrollColumn {
+                vertical-stretch: 1;
+                Card {
+                    Choice { label: "Tema"; options: ["Oscuro", "Claro", "Como Windows"]; value: root.theme-mode; pick(i) => { root.theme-mode = i; root.appearance-changed(); } }
+                    Choice { label: "Color de acento"; hint: "El cian es el de SyncroUmbral. Los demás tonos se calculan para mantener el contraste."; options: ["SyncroUmbral", "Windows", "Azul", "Verde", "Violeta", "Ámbar", "Rosa"]; value: root.accent; pick(i) => { root.accent = i; root.appearance-changed(); } }
+                }
+                Card {
+                    Choice { label: "Densidad"; hint: "Separación y altura de los controles."; options: ["Compacta", "Cómoda", "Amplia"]; value: root.density; pick(i) => { root.density = i; root.appearance-changed(); } }
+                    Choice { label: "Tamaño del texto"; hint: "Se suma a la escala de pantalla que tengas en Windows."; options: ["90 %", "100 %", "115 %", "130 %"]; value: root.text-size; pick(i) => { root.text-size = i; root.appearance-changed(); } }
+                }
+                Card {
+                    Choice { label: "Panel del móvil (derecha)"; options: ["Automático", "Mostrar", "Ocultar"]; value: root.panel-mode; pick(i) => { root.panel-mode = i; root.appearance-changed(); } }
+                    SwitchRow { label: "Reducir el movimiento"; hint: "Quita las transiciones."; checked <=> root.reduce-motion; toggled => { root.appearance-changed(); } }
+                    HorizontalLayout { alignment: start; Button { icon-d: Icons.refresh; label: "Restablecer la apariencia original"; kind: Kind.outlined; clicked => { root.appearance-reset(); } } }
+                }
+            }
+
+            // ---------------------------------------------------------- almacenamiento
+            if root.tab == 5: ScrollColumn {
+                vertical-stretch: 1;
+                Card {
+                    title: "Espacio en disco";
+                    subtitle: "Lo que SyncroUmbral guarda en tu usuario: claves, ajustes y sesiones de mensajería.";
+                    Label { text: root.disk-text; wrap: word-wrap; }
+                    Hint { text: "Las sesiones se borran desde Mensajería, con «Olvidar la sesión»."; }
+                }
+                if root.old-data-exists: Card {
+                    title: "Datos de una versión anterior";
+                    subtitle: root.old-data-text;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Button {
+                            icon-d: Icons.delete;
+                            label: root.old-data-confirm ? "Sí, borrar ahora" : "Borrar datos de la versión anterior";
+                            kind: root.old-data-confirm ? Kind.stop : Kind.danger;
+                            clicked => {
+                                if root.old-data-confirm { root.old-data-confirm = false; root.delete-old-data(); } else { root.old-data-confirm = true; }
+                            }
+                        }
+                        if root.old-data-confirm: Button { label: "Cancelar"; kind: Kind.text; clicked => { root.old-data-confirm = false; } }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------------- acerca de
+            if root.tab == 6: ScrollColumn {
+                vertical-stretch: 1;
+                Card {
+                    title: "SyncroUmbral " + root.app-version;
+                    subtitle: "Software libre (GPL-3.0 o posterior). Solo usa su red local; las actualizaciones vienen firmadas desde GitHub.";
+                    LinkRow { label: "Buscar actualizaciones"; icon-d: Icons.refresh; clicked => { root.check-updates(); } }
+                    LinkRow { label: "Novedades de esta versión"; icon-d: Icons.info; clicked => { root.show-whats-new(); } }
+                    LinkRow { label: "Todas las versiones"; clicked => { root.open-link("https://github.com/JDR404/syncroumbral/releases"); } }
+                    LinkRow { label: "Página web"; clicked => { root.open-link("https://www.syncroapp.dev/syncroumbral/"); } }
+                    LinkRow { label: "Código en GitHub"; clicked => { root.open-link("https://github.com/JDR404/syncroumbral"); } }
+                    LinkRow { label: "Política de privacidad"; clicked => { root.open-link("https://www.syncroapp.dev/syncroumbral/privacidad"); } }
+                }
+            }
+        }
+    }
+}

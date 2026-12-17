@@ -1,0 +1,65 @@
+// Tokens del diseño (Material 3 adaptado a escritorio). Los colores por defecto son los de siempre de SyncroUmbral;
+// `appearance.rs` los sustituye según el tema y el color de acento elegidos.
+export global Theme {
+    in-out property <bool> dark: true;
+    // ---- superficies (de la más baja a la más alta)
+    in-out property <color> lowest: #090f10;
+    in-out property <color> bg: #0e1415;
+    in-out property <color> surface: #171d1e;
+    in-out property <color> surface2: #1f2a2c;
+    in-out property <color> surface3: #2a3638;
+    in-out property <color> text: #dee3e5;
+    in-out property <color> muted: #a9b3b5;
+    in-out property <color> line: #6f797a;
+    in-out property <color> border: #2b383a;
+    // ---- acentos
+    in-out property <color> primary: #4fd8eb;
+    in-out property <color> on-primary: #00363d;
+    in-out property <color> container: #004f58;
+    in-out property <color> on-container: #97f0ff;
+    in-out property <color> tonal: #16454d;
+    in-out property <color> on-tonal: #c4f3fb;
+    // ---- semánticos
+    in-out property <color> ok: #78dc77;
+    in-out property <color> ok-container: #1f5e2a;
+    in-out property <color> on-ok: #d6f7d3;
+    in-out property <color> bad: #ffb4ab;
+    in-out property <color> bad-container: #8c3a34;
+    in-out property <color> on-bad: #ffdad6;
+    in-out property <color> warn-container: #4a3b00;
+    in-out property <color> on-warn: #ffe08a;
+    in-out property <color> folder: #f2b93b;
+
+    // ---- preferencias
+    in-out property <float> text-scale: 1.0;
+    /// 0 compacta, 1 cómoda, 2 amplia.
+    in-out property <int> density: 1;
+    in-out property <bool> motion: true;
+
+    // ---- tipografía
+    out property <length> t-headline: 30px * root.text-scale;
+    out property <length> t-title: 20px * root.text-scale;
+    out property <length> t-subtitle: 17px * root.text-scale;
+    out property <length> t-body: 15px * root.text-scale;
+    out property <length> t-label: 14px * root.text-scale;
+    out property <length> t-small: 13px * root.text-scale;
+    out property <length> t-meta: 12px * root.text-scale;
+
+    // ---- medidas
+    out property <length> control: (root.density == 0 ? 34px : root.density == 1 ? 40px : 46px) * max(1, root.text-scale);
+    out property <length> row: (root.density == 0 ? 40px : root.density == 1 ? 48px : 56px) * max(1, root.text-scale);
+    out property <length> gap: root.density == 0 ? 8px : root.density == 1 ? 12px : 16px;
+    out property <length> pad: root.density == 0 ? 14px : root.density == 1 ? 18px : 24px;
+    out property <length> radius: 16px;
+    out property <length> radius-l: 24px;
+
+    out property <duration> fast: root.motion ? 120ms : 0ms;
+    out property <duration> medium: root.motion ? 200ms : 0ms;
+}
+
+// Explicación flotante del control que está bajo el ratón (la dibuja la ventana, por encima de todo).
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+}

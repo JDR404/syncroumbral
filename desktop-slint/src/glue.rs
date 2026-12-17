@@ -861,10 +861,11 @@ impl Ctx {
             return;
         }
         // Mismas medidas que NotifSize en notif.slint: la ventana mide justo lo que sus tarjetas, separadas por 2 px.
+        let ui_scale = self.text_scale();
         let cards: Vec<f32> = items
             .iter()
             .map(|n| {
-                64.0 + if n.reply_index >= 0 { 46.0 } else { 0.0 }
+                76.0 * ui_scale + if n.reply_index >= 0 { 46.0 } else { 0.0 }
                     + if n.call { 48.0 } else { 0.0 }
                     + if n.actions.row_count() > 0 && !n.call { 42.0 } else { 0.0 }
                     + if n.code.is_empty() { 0.0 } else { 42.0 }
@@ -892,6 +893,8 @@ impl Ctx {
                 w.on_action(move |key, i| c.notif_action(key.to_string(), i));
                 let c = me.clone();
                 w.on_copy_code(move |code| c.copy_code(code.to_string()));
+                me.paint(w.global::<crate::Theme>());
+                w.invoke_apply_scheme();
                 w
             });
             w.set_items(model(items));
@@ -1236,12 +1239,18 @@ impl Ctx {
         self.rt.spawn_blocking(move || {
             let adb = crate::adb::adb_version();
             let scrcpy = crate::appwin::find_scrcpy().is_some();
+            let (adb_ok, linked) = (adb.is_some(), adb.is_some() && crate::adb::find_device(me.core.phone_ip().as_deref()).is_ok());
             let text = format!(
                 "adb: {}. scrcpy: {}.",
                 adb.map_or("no instalado".to_string(), |v| format!("instalado ({v})")),
                 if scrcpy { "instalado" } else { "no instalado" }
             );
-            me.ui(move |w| w.set_tools_text(text.into()));
+            me.ui(move |w| {
+                w.set_tools_text(text.into());
+                w.set_adb_ok(adb_ok);
+                w.set_scrcpy_ok(scrcpy);
+                w.set_adb_linked(linked);
+            });
         });
     }
 }
@@ -2015,6 +2024,20 @@ struct Settings {
     custom_services: Vec<CustomService>,
     /// Servicios con acceso directo (Escritorio y menú de la bandeja).
     shortcuts: Vec<String>,
+    /// 0 oscuro, 1 claro, 2 como Windows.
+    theme: u8,
+    accent: u8,
+    /// Sin valor: cómoda y texto al 100 %.
+    density: Option<u8>,
+    text_size: Option<u8>,
+    reduce_motion: bool,
+    panel_mode: u8,
+    nav_collapsed: bool,
+}
+
+/// Factor de cada opción de tamaño de texto (90, 100, 115 y 130 %).
+fn text_factor(option: u8) -> f32 {
+    [0.9, 1.0, 1.15, 1.3][usize::from(option.min(3))]
 }
 
 /// Los ajustes de la interfaz van en `ui-settings.json`. `settings.json` es del agente (sellado con firma): la 0.4.0 escribía aquí por error
@@ -2131,12 +2154,56 @@ impl Ctx {
     /// Carga los ajustes guardados en la interfaz.
     pub fn apply_settings(self: &Arc<Self>) {
         let s = self.settings.lock().unwrap().clone();
+        let me = self.clone();
         self.ui(move |w| {
+            me.show_appearance(w);
+            me.repaint(w);
             w.set_lock_windows(s.lock_windows);
             w.set_hide_content(s.hide_content);
             w.set_mute_words(s.mute_words.into());
             w.set_photo_backup(s.photo_backup);
         });
+    }
+
+    pub fn text_scale(&self) -> f32 {
+        text_factor(self.settings.lock().unwrap().text_size.unwrap_or(1))
+    }
+
+    /// Pone en una ventana los colores, el tamaño de texto, la densidad y el movimiento elegidos.
+    fn paint(&self, theme: crate::Theme<'_>) {
+        let s = self.settings.lock().unwrap().clone();
+        let dark = match s.theme {
+            1 => false,
+            2 => !crate::appearance::system_is_light(),
+            _ => true,
+        };
+        crate::appearance::apply(&theme, &crate::appearance::palette(dark, s.accent, crate::appearance::system_accent()));
+        theme.set_text_scale(text_factor(s.text_size.unwrap_or(1)));
+        theme.set_density(i32::from(s.density.unwrap_or(1).min(2)));
+        theme.set_motion(!s.reduce_motion && crate::appearance::system_animations());
+    }
+
+    /// Aplica la apariencia guardada a la ventana principal y a la emergente si está abierta.
+    fn repaint(&self, w: &AppWindow) {
+        self.paint(w.global::<crate::Theme>());
+        w.invoke_apply_scheme();
+        TOAST.with(|t| {
+            if let Some(t) = t.borrow().as_ref() {
+                self.paint(t.global::<crate::Theme>());
+                t.invoke_apply_scheme();
+            }
+        });
+    }
+
+    fn show_appearance(&self, w: &AppWindow) {
+        let s = self.settings.lock().unwrap().clone();
+        w.set_theme_mode(i32::from(s.theme.min(2)));
+        w.set_accent(i32::from(s.accent.min(6)));
+        w.set_density(i32::from(s.density.unwrap_or(1).min(2)));
+        w.set_text_size(i32::from(s.text_size.unwrap_or(1).min(3)));
+        w.set_reduce_motion(s.reduce_motion);
+        w.set_panel_mode(i32::from(s.panel_mode.min(2)));
+        w.set_side_collapsed(s.nav_collapsed);
     }
 
     pub fn hide_content(&self) -> bool {
@@ -2535,7 +2602,7 @@ impl Ctx {
                                     (
                                         if name.is_empty() { addr.clone() } else { name.to_string() },
                                         addr,
-                                        format!("{}{}", if x["mine"] == true { "Tú: " } else { "" }, x["snippet"].as_str().unwrap_or("")),
+                                        one_line(&format!("{}{}", if x["mine"] == true { "Tú: " } else { "" }, x["snippet"].as_str().unwrap_or("")), 140),
                                         ago(x["date"].as_u64().unwrap_or(0)),
                                         x["unread"] == true,
                                     )
@@ -2604,12 +2671,58 @@ impl Ctx {
 }
 
 pub fn wire_sms(win: &AppWindow, ctx: &Arc<Ctx>) {
+    wire_appearance(win, ctx);
     let c = ctx.clone();
     win.on_sms_refresh(move || c.load_threads());
     let c = ctx.clone();
     win.on_sms_open(move |i| c.open_thread(i as usize));
     let c = ctx.clone();
     win.on_sms_send(move |t| c.sms_send(t.to_string()));
+}
+
+// ------------------------------------------------------------------------------------------------ apariencia
+
+fn wire_appearance(win: &AppWindow, ctx: &Arc<Ctx>) {
+    let (c, weak) = (ctx.clone(), win.as_weak());
+    win.on_appearance_changed(move || {
+        let Some(w) = weak.upgrade() else { return };
+        {
+            let mut s = c.settings.lock().unwrap();
+            s.theme = w.get_theme_mode() as u8;
+            s.accent = w.get_accent() as u8;
+            s.density = Some(w.get_density() as u8);
+            s.text_size = Some(w.get_text_size() as u8);
+            s.reduce_motion = w.get_reduce_motion();
+            s.panel_mode = w.get_panel_mode() as u8;
+            s.nav_collapsed = w.get_side_collapsed();
+        }
+        c.save_settings();
+        c.repaint(&w);
+    });
+    let (c, weak) = (ctx.clone(), win.as_weak());
+    win.on_appearance_reset(move || {
+        let Some(w) = weak.upgrade() else { return };
+        {
+            let mut s = c.settings.lock().unwrap();
+            (s.theme, s.accent, s.density, s.text_size, s.reduce_motion, s.panel_mode, s.nav_collapsed) = (0, 0, None, None, false, 0, false);
+        }
+        c.save_settings();
+        c.show_appearance(&w);
+        c.repaint(&w);
+    });
+    // Con «como Windows» o su color de acento, se sigue el cambio sin reiniciar.
+    let (c, weak) = (ctx.clone(), win.as_weak());
+    let timer = Box::leak(Box::new(slint::Timer::default()));
+    let mut last = (crate::appearance::system_is_light(), crate::appearance::system_accent());
+    timer.start(slint::TimerMode::Repeated, Duration::from_secs(5), move || {
+        let now = (crate::appearance::system_is_light(), crate::appearance::system_accent());
+        if now != last {
+            last = now;
+            if let Some(w) = weak.upgrade() {
+                c.repaint(&w);
+            }
+        }
+    });
 }
 
 // ------------------------------------------------------------------------------------------------ álbumes e iconos de apps
@@ -3007,6 +3120,26 @@ mod disco_tests {
         assert_eq!(dir_size(&d), 150);
         assert_eq!(dir_size(&d.join("no-existe")), 0);
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod appearance_settings_tests {
+    use super::{load_settings, text_factor};
+
+    #[test]
+    fn un_archivo_anterior_conserva_sus_ajustes_y_la_apariencia_por_defecto() {
+        let dir = std::env::temp_dir().join(format!("su-apariencia-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ui-settings.json"), r#"{"lock_windows":true,"mute_words":"oferta"}"#).unwrap();
+        let s = load_settings(&dir);
+        assert!(s.lock_windows && s.mute_words == "oferta");
+        assert_eq!((s.theme, s.accent, s.density, s.text_size, s.panel_mode, s.nav_collapsed), (0, 0, None, None, 0, false));
+        std::fs::write(dir.join("ui-settings.json"), serde_json::to_string(&super::Settings { theme: 1, density: Some(2), text_size: Some(3), ..s }).unwrap()).unwrap();
+        let s = load_settings(&dir);
+        assert_eq!((s.theme, s.density, s.text_size, s.lock_windows), (1, Some(2), Some(3), true));
+        assert_eq!((text_factor(1), text_factor(3), text_factor(200)), (1.0, 1.3, 1.3));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

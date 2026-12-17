@@ -1,0 +1,305 @@
+// Componentes reutilizables. Todos se pueden usar con el teclado (Tab, Intro, Espacio) y anuncian su función al lector de pantalla.
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme, Tip } from "theme.slint";
+import { Icons, Icon } from "common.slint";
+
+export enum Kind { filled, tonal, outlined, text, danger, success, stop }
+
+export component Button inherits Rectangle {
+    in property <string> label;
+    in property <string> icon-d;
+    in property <Kind> kind: Kind.filled;
+    in property <bool> enabled: true;
+    in property <string> tooltip;
+    /// Solo icono (el texto pasa al globo de ayuda): para barras estrechas.
+    in property <bool> compact: false;
+    callback clicked();
+
+    property <bool> icon-only: root.label == "" || (root.compact && root.icon-d != "");
+    property <color> fg: root.kind == Kind.filled ? Theme.on-primary
+        : root.kind == Kind.tonal ? Theme.on-tonal
+        : root.kind == Kind.danger ? Theme.bad
+        : root.kind == Kind.success ? Theme.on-ok
+        : root.kind == Kind.stop ? Theme.on-bad
+        : root.kind == Kind.text ? Theme.primary : Theme.text;
+
+    height: Theme.control;
+    horizontal-stretch: 0;
+    min-width: root.icon-only ? root.height : max(row.preferred-width, 72px);
+    border-radius: self.height / 2;
+    background: root.kind == Kind.filled ? Theme.primary
+        : root.kind == Kind.tonal ? Theme.tonal
+        : root.kind == Kind.success ? Theme.ok-container
+        : root.kind == Kind.stop ? Theme.bad-container : transparent;
+    opacity: root.enabled ? 1.0 : 0.45;
+    accessible-role: button;
+    accessible-label: root.label != "" ? root.label : root.tooltip;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: root.fg;
+        opacity: !root.enabled ? 0 : touch.pressed ? 0.16 : touch.has-hover ? 0.09 : 0;
+        animate opacity { duration: Theme.fast; }
+    }
+    Rectangle {
+        border-radius: parent.border-radius;
+        border-width: focus.has-focus ? 2px : (root.kind == Kind.outlined || root.kind == Kind.danger) ? 1px : 0px;
+        border-color: focus.has-focus ? Theme.primary : root.kind == Kind.danger ? Theme.bad : Theme.line;
+    }
+    row := HorizontalLayout {
+        padding-left: root.icon-only ? 0px : root.icon-d != "" ? 14px : 18px;
+        padding-right: root.icon-only ? 0px : 18px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon-d != "": VerticalLayout {
+            alignment: center;
+            Icon { d: root.icon-d; tint: root.fg; width: 20px; height: 20px; }
+        }
+        if !root.icon-only: Text {
+            text: root.label;
+            color: root.fg;
+            font-size: Theme.t-label;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { Tip.text = ""; root.clicked(); }
+        changed has-hover => {
+            if self.has-hover && (root.tooltip != "" || (root.icon-only && root.label != "")) {
+                Tip.text = root.tooltip != "" ? root.tooltip : root.label;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y + root.height + 6px;
+            } else {
+                Tip.text = "";
+            }
+        }
+    }
+}
+
+export component IconButton inherits Button {
+    kind: Kind.text;
+    compact: true;
+    width: self.height;
+}
+
+export component Switch inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: root.checked ? Theme.primary : Theme.surface3;
+    border-width: focus.has-focus ? 2px : root.checked ? 0px : 2px;
+    border-color: focus.has-focus ? Theme.text : Theme.line;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.flip(); }
+    animate background { duration: Theme.fast; }
+    function flip() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+    Rectangle {
+        width: root.checked ? 24px : 16px;
+        height: self.width;
+        border-radius: self.width / 2;
+        x: root.checked ? 24px : 8px;
+        y: (parent.height - self.height) / 2;
+        background: root.checked ? Theme.on-primary : Theme.muted;
+        animate x, width { duration: Theme.fast; easing: ease-out; }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.flip(); return accept; }
+            reject
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.flip(); } }
+}
+
+export component Field inherits LineEdit {
+    height: Theme.control;
+    font-size: Theme.t-body;
+}
+
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: Theme.t-body;
+}
+
+export component Hint inherits Text {
+    color: Theme.muted;
+    font-size: Theme.t-small;
+    wrap: word-wrap;
+}
+
+export component Heading inherits Text {
+    color: Theme.text;
+    font-size: Theme.t-subtitle;
+    font-weight: 600;
+    overflow: elide;
+}
+
+// Superficie con título y explicación; crece con su contenido.
+export component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: Theme.pad;
+        spacing: Theme.gap;
+        alignment: start;
+        if root.title != "": Heading { text: root.title; }
+        if root.subtitle != "": Hint { text: root.subtitle; }
+        @children
+    }
+}
+
+export component SwitchRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <bool> checked;
+    callback toggled(bool);
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Label { text: root.label; wrap: word-wrap; }
+        if root.hint != "": Hint { text: root.hint; }
+    }
+    VerticalLayout {
+        alignment: center;
+        Switch { label: root.label; checked <=> root.checked; toggled(v) => { root.toggled(v); } }
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked();
+    height: Theme.control - 6px;
+    horizontal-stretch: 0;
+    min-width: row.preferred-width;
+    border-radius: 10px;
+    background: root.selected ? Theme.tonal : touch.has-hover ? Theme.surface2 : transparent;
+    border-width: focus.has-focus ? 2px : root.selected ? 0px : 1px;
+    border-color: focus.has-focus ? Theme.primary : Theme.line;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    animate background { duration: Theme.fast; }
+    row := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 6px;
+        alignment: center;
+        if root.selected: VerticalLayout { alignment: center; Icon { d: Icons.check; tint: Theme.on-tonal; width: 16px; height: 16px; } }
+        Text { text: root.label; color: root.selected ? Theme.on-tonal : Theme.text; font-size: Theme.t-label; font-weight: 500; vertical-alignment: center; }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Avatar inherits Rectangle {
+    in property <string> initial;
+    in property <string> icon-d;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: Theme.container;
+    if root.icon-d == "": Text { text: root.initial; color: Theme.on-container; font-size: Theme.t-subtitle; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    if root.icon-d != "": Icon { d: root.icon-d; tint: Theme.on-container; width: 22px; height: 22px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+}
+
+// Pantalla o panel sin contenido: dice por qué y, si hay salida, la ofrece.
+export component EmptyState inherits VerticalLayout {
+    in property <string> icon-d;
+    in property <string> title;
+    in property <string> text;
+    in property <string> action;
+    in property <color> tint: Theme.muted;
+    callback run();
+    alignment: center;
+    padding: 24px;
+    spacing: 10px;
+    HorizontalLayout { alignment: center; Icon { d: root.icon-d; tint: root.tint; width: 48px; height: 48px; } }
+    Text { text: root.title; color: Theme.text; font-size: Theme.t-subtitle; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+    if root.text != "": Text { text: root.text; color: Theme.muted; font-size: Theme.t-label; horizontal-alignment: center; wrap: word-wrap; }
+    if root.action != "": HorizontalLayout { alignment: center; Button { label: root.action; kind: Kind.tonal; clicked => { root.run(); } } }
+}
+
+// Ventana modal sobre la principal.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <length> max-w: 520px;
+    callback dismissed();
+    background: #000000a6;
+    TouchArea { clicked => { root.dismissed(); } }
+    // El foco se toma al abrir (para Escape), no con el clic: si no, el primer clic fuera no cerraba.
+    FocusScope {
+        focus-on-click: false;
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.dismissed(); return accept; }
+            reject
+        }
+        Rectangle {
+            width: min(root.max-w, root.width - 48px);
+            height: min(body.preferred-height, root.height - 48px);
+            border-radius: Theme.radius-l;
+            background: Theme.surface2;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            TouchArea { }
+            body := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text { text: root.title; color: Theme.text; font-size: Theme.t-title; font-weight: 600; wrap: word-wrap; }
+                @children
+            }
+        }
+    }
+}
+
+// Columna de contenido centrada con ancho de lectura cómodo, dentro de una zona desplazable.
+export component ScrollColumn inherits ScrollView {
+    in property <length> max-w: 820px;
+    content-width: self.visible-width;
+    VerticalLayout {
+        alignment: start;
+        spacing: Theme.gap;
+        width: min(root.max-w, root.visible-width - 8px);
+        x: 0px;
+        @children
+    }
+}

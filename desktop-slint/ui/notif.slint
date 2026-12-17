@@ -1,17 +1,20 @@
-import { LineEdit } from "std-widgets.slint";
-import { Theme, Notif, Pill } from "common.slint";
+import { Theme } from "theme.slint";
+import { Icons, Notif } from "common.slint";
+import { Button, IconButton, Kind, Field, Avatar } from "widgets.slint";
 
-// Alto de una tarjeta según lo que lleve (respuesta, llamada, botones, código): lo usa también la rejilla de la página.
+// Alto de una tarjeta de la ventana emergente según lo que lleve: glue.rs usa las mismas medidas.
 export global NotifSize {
     pure public function of(n: Notif) -> length {
-        return 64px + (n.reply-index >= 0 ? 46px : 0px) + (n.call ? 48px : 0px) + (n.actions.length > 0 && !n.call ? 42px : 0px) + (n.code != "" ? 42px : 0px);
+        return 76px * max(1, Theme.text-scale) + (n.reply-index >= 0 ? 46px : 0px) + (n.call ? 48px : 0px) + (n.actions.length > 0 && !n.call ? 42px : 0px) + (n.code != "" ? 42px : 0px);
     }
 }
 
-// Tarjeta de notificación: fila de 64 px (icono, título y app, texto, hora, descartar) y, si procede, caja de respuesta y botones de llamada.
+// Tarjeta de notificación: icono, título, app, texto, hora y, si procede, respuesta, código y botones.
+// `compact` es la ventana emergente: alto fijo (NotifSize) y una sola línea de texto.
 export component NotifCard inherits Rectangle {
     in property <Notif> n;
     in property <string> status;
+    in property <bool> compact: false;
     callback dismissed();
     callback reply(string);
     callback answer();
@@ -20,81 +23,72 @@ export component NotifCard inherits Rectangle {
     callback action(int);
     callback copy-code(string);
     background: card-touch.has-hover ? Theme.surface2 : Theme.surface;
-    border-radius: 16px;
-    property <length> h: NotifSize.of(n);
-    height: root.h;
-    animate background { duration: 120ms; }
+    border-radius: Theme.radius;
+    height: root.compact ? NotifSize.of(n) : body.preferred-height;
+    animate background { duration: Theme.fast; }
+    accessible-role: list-item;
+    accessible-label: n.app + ": " + n.title;
     card-touch := TouchArea { }
-    VerticalLayout {
+    body := VerticalLayout {
         padding-left: 14px;
         padding-right: 8px;
         padding-top: 10px;
-        padding-bottom: 8px;
+        padding-bottom: root.compact ? 8px : 12px;
         spacing: 8px;
+        alignment: start;
         HorizontalLayout {
-            height: 44px;
             spacing: 12px;
-            Rectangle {
-                width: 36px;
-                height: 36px;
-                y: 4px;
-                border-radius: 18px;
-                background: n.call ? (n.incoming ? #1f5e2a : Theme.container) : Theme.container;
-                Text { text: n.call ? "☎" : "!"; color: Theme.on-container; font-size: 16px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+            VerticalLayout {
+                alignment: start;
+                padding-top: 4px;
+                Avatar { width: 36px; height: 36px; border-radius: 18px; icon-d: n.call ? Icons.call : Icons.bell; }
             }
             VerticalLayout {
-                spacing: 1px;
+                spacing: 2px;
                 horizontal-stretch: 1;
                 alignment: center;
                 HorizontalLayout {
                     spacing: 8px;
-                    Text { text: n.call ? (n.incoming ? "Llamada entrante" : "Llamada en curso") : n.title; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; horizontal-stretch: 0; }
-                    Text { text: n.app; color: Theme.muted; font-size: 12px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
-                    Text { text: n.time; color: Theme.muted; font-size: 12px; vertical-alignment: center; }
+                    Text { text: n.app; color: Theme.primary; font-size: Theme.t-meta; font-weight: 600; overflow: elide; horizontal-stretch: 1; }
+                    Text { text: n.time; color: Theme.muted; font-size: Theme.t-meta; }
                 }
-                Text { text: n.call ? n.title : n.text; color: Theme.muted; font-size: 13px; overflow: elide; }
+                Text { text: n.call ? (n.incoming ? "Llamada entrante" : "Llamada en curso") : n.title; height: Theme.t-label * 1.35; color: Theme.text; font-size: Theme.t-label; font-weight: 600; overflow: elide; }
+                if root.compact: Text { text: n.call ? n.title : n.text; height: Theme.t-small * 1.35; color: Theme.muted; font-size: Theme.t-small; overflow: elide; }
+                if !root.compact && (n.call || n.text != ""): Text { text: n.call ? n.title : n.text; color: Theme.muted; font-size: Theme.t-label; wrap: word-wrap; }
             }
-            Rectangle {
-                width: 32px;
-                height: 32px;
-                y: 6px;
-                border-radius: 16px;
-                background: x-touch.has-hover ? Theme.surface3 : transparent;
-                Text { text: "×"; color: Theme.muted; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; }
-                x-touch := TouchArea { mouse-cursor: pointer; clicked => { root.dismissed(); } }
-            }
+            VerticalLayout { alignment: start; IconButton { icon-d: Icons.close; tooltip: "Descartar"; height: 32px; clicked => { root.dismissed(); } } }
         }
         if n.reply-index >= 0: HorizontalLayout {
             spacing: 8px;
             padding-right: 6px;
             height: 38px;
-            input := LineEdit {
+            input := Field {
+                height: 38px;
                 placeholder-text: n.reply-hint == "" ? "Responder" : n.reply-hint;
                 accepted(t) => { root.reply(t); self.text = ""; }
             }
-            Pill { label: "Enviar"; kind: 1; height: 34px; min-width: 70px; y: 2px; clicked => { root.reply(input.text); input.text = ""; } }
+            Button { label: "Enviar"; kind: Kind.tonal; height: 36px; clicked => { root.reply(input.text); input.text = ""; } }
         }
         if n.code != "": HorizontalLayout {
-            spacing: 8px;
             height: 34px;
             alignment: start;
-            Pill { label: "Copiar código " + n.code; kind: 4; height: 32px; clicked => { root.copy-code(n.code); } }
+            Button { label: "Copiar código " + n.code; icon-d: Icons.copy; kind: Kind.tonal; height: 34px; clicked => { root.copy-code(n.code); } }
         }
         if n.actions.length > 0 && !n.call: HorizontalLayout {
             spacing: 8px;
             height: 34px;
             alignment: start;
-            for a in n.actions: Pill { label: a.title; kind: 1; height: 32px; min-width: 60px; clicked => { root.action(a.index); } }
+            for a in n.actions: Button { label: a.title; kind: Kind.outlined; height: 34px; clicked => { root.action(a.index); } }
         }
         if n.call: HorizontalLayout {
-            spacing: 10px;
+            spacing: 8px;
             height: 40px;
             alignment: start;
-            if n.incoming: Pill { label: "Contestar"; kind: 4; clicked => { root.answer(); } }
-            // Corta el timbre del PC sin colgar: la llamada sigue sonando en el móvil y se puede contestar o rechazar después.
-            if n.incoming: Pill { label: "Silenciar"; kind: 2; clicked => { root.silence(); } }
-            Pill { label: n.incoming ? "Rechazar" : "Colgar"; kind: 5; clicked => { root.end(); } }
-            Text { text: root.status; color: Theme.muted; vertical-alignment: center; overflow: elide; }
+            if n.incoming: Button { label: "Contestar"; kind: Kind.success; height: 40px; clicked => { root.answer(); } }
+            // Corta el timbre del PC sin colgar: la llamada sigue sonando en el móvil.
+            if n.incoming: Button { label: "Silenciar"; kind: Kind.outlined; height: 40px; clicked => { root.silence(); } }
+            Button { label: n.incoming ? "Rechazar" : "Colgar"; kind: Kind.stop; height: 40px; clicked => { root.end(); } }
+            Text { text: root.status; color: Theme.muted; font-size: Theme.t-small; vertical-alignment: center; overflow: elide; }
         }
     }
 }

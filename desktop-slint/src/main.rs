@@ -40,10 +40,13 @@ mod ui;
 #[path = "../../desktop/src-tauri/src/vault.rs"]
 mod vault;
 
+mod appearance;
 mod glue;
 mod guard;
 #[cfg(test)]
 mod glue_tests;
+#[cfg(test)]
+mod shots;
 mod shell;
 mod shortcuts;
 mod icons;
